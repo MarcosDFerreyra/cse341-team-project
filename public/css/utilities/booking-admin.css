@@ -56,6 +56,19 @@
         color: #1f2a37;
     }
 
+    .booking-admin-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin-top: var(--space-md);
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+    }
+
     .booking-admin-danger {
         border-color: #b54848;
         color: #8f1f1f;

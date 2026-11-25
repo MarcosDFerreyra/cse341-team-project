@@ -30,6 +30,12 @@
         <tbody id="bookings-list"></tbody>
     </table>
 
+    <nav class="booking-admin-pagination" id="bookings-pagination" aria-label="Booking pages" hidden>
+        <button type="button" id="page-previous">Previous</button>
+        <p id="page-info" aria-live="polite"></p>
+        <button type="button" id="page-next">Next</button>
+    </nav>
+
     <template id="booking-row-template">
         <tr>
             <td data-field="id"></td>
