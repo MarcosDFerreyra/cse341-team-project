@@ -63,8 +63,8 @@ describe('GET /api/bookings', () => {
         const response = await admin.get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body.map((b) => b.id).sort()).toEqual(['JRCUSTOMER1', 'JROTHER1']);
-        expect(response.body[0]).not.toHaveProperty('_id');
+        expect(response.body.data.map((b) => b.id).sort()).toEqual(['JRCUSTOMER1', 'JROTHER1']);
+        expect(response.body.data[0]).not.toHaveProperty('_id');
     });
 
     test('a customer gets only bookings where their email is a passenger', async () => {
@@ -72,8 +72,108 @@ describe('GET /api/bookings', () => {
         const response = await customer.get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body).toHaveLength(1);
-        expect(response.body[0].id).toBe('JRCUSTOMER1');
+        expect(response.body.data).toHaveLength(1);
+        expect(response.body.data[0].id).toBe('JRCUSTOMER1');
+        expect(response.body.pagination.totalItems).toBe(1);
+    });
+});
+
+// 23 extra bookings for the admin (25 in total with the sample bookings),
+// one per day in October, so they are all older than the sample bookings.
+const addManyBookings = async () => {
+    const extra = Array.from({ length: 23 }, (_, index) => {
+        const number = String(index + 1).padStart(2, '0');
+        return {
+            id: `JRPAGE${number}`,
+            createdAt: `2026-10-${number}T09:00:00.000Z`,
+            scheduleId: '1',
+            tripId: 'alpine-panorama',
+            ticketClass: 'standard',
+            selectedDay: 'monday',
+            passengers: [{ firstName: 'Page', lastName: 'Test', email: `page${number}@example.com`, phone: '' }]
+        };
+    });
+    await getDb().collection('confirmations').insertMany(extra);
+};
+
+describe('GET /api/bookings pagination', () => {
+    test('returns the first 10 bookings, newest first, with metadata', async () => {
+        await addManyBookings();
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toHaveLength(10);
+        expect(response.body.data[0].id).toBe('JROTHER1'); // Nov 19 is the newest date
+        expect(response.body.query).toEqual({ sort: 'createdAt', order: 'desc' });
+        expect(response.body.pagination).toEqual({
+            page: 1,
+            limit: 10,
+            totalItems: 25,
+            totalPages: 3,
+            hasNextPage: true,
+            hasPreviousPage: false
+        });
+    });
+
+    test('the last page has the remaining bookings', async () => {
+        await addManyBookings();
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?page=3');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toHaveLength(5);
+        expect(response.body.data.at(-1).id).toBe('JRPAGE01'); // oldest booking is last
+        expect(response.body.pagination).toMatchObject({ page: 3, hasNextPage: false, hasPreviousPage: true });
+    });
+
+    test('pages do not repeat or skip bookings', async () => {
+        await addManyBookings();
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const ids = [];
+        for (const page of [1, 2, 3]) {
+            const response = await admin.get(`/api/bookings?page=${page}&limit=10`);
+            ids.push(...response.body.data.map((b) => b.id));
+        }
+
+        expect(ids).toHaveLength(25);
+        expect(new Set(ids).size).toBe(25);
+    });
+
+    test('limit and order=asc change the page size and the order', async () => {
+        await addManyBookings();
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?limit=5&order=asc');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.map((b) => b.id)).toEqual(['JRPAGE01', 'JRPAGE02', 'JRPAGE03', 'JRPAGE04', 'JRPAGE05']);
+        expect(response.body.pagination).toMatchObject({ limit: 5, totalPages: 5 });
+    });
+
+    test('a page after the last page returns 200 with an empty list', async () => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?page=9');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toEqual([]);
+        expect(response.body.pagination).toMatchObject({ page: 9, totalItems: 2, totalPages: 1 });
+    });
+
+    test.each([
+        ['page=abc', 'page'],
+        ['page=0', 'page'],
+        ['page=1.5', 'page'],
+        ['limit=0', 'limit'],
+        ['limit=51', 'limit'],
+        ['limit=-5', 'limit'],
+        ['sort=passengers.email', 'sort'],
+        ['order=up', 'order']
+    ])('returns 400 for %s', async (queryString, field) => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get(`/api/bookings?${queryString}`);
+
+        expect(response.status).toBe(400);
+        expect(response.body.errors.map((e) => e.field)).toContain(field);
     });
 });
 

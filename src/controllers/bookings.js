@@ -1,6 +1,6 @@
 import {
-    getAllBookings,
-    getFullBookingsByPassengerEmail,
+    passengerEmailFilter,
+    getBookingsPage,
     getBookingsByPassengerEmail,
     getBookingById,
     updateBookingById,
@@ -10,8 +10,16 @@ import {
 import { User } from '../models/schemas/users.js';
 import { findUserById } from '../models/users.js';
 import { TICKET_CLASSES, DAYS_OF_WEEK, MAX_PASSENGERS } from '../models/schemas/bookings.js';
+import { parsePagination, buildPaginationMeta } from '../includes/pagination.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Fields the list can be sorted by. Anything else gets a 400, so a client
+// cannot sort by a field we did not plan for (for example passengers.email).
+const SORT_FIELDS = ['createdAt', 'id'];
+const SORT_ORDERS = ['asc', 'desc'];
+const DEFAULT_SORT = 'createdAt';
+const DEFAULT_ORDER = 'desc'; // newest bookings first
 
 const isAdmin = (req) => req.user?.role === 'admin';
 
@@ -88,16 +96,54 @@ const loadBookingForChange = async (req) => {
     return { booking };
 };
 
+// Read and check page, limit, sort and order from the query string.
+// We build a new object from the accepted values and never pass req.query to Mongoose.
+const parseBookingListQuery = (query = {}) => {
+    const { page, limit, errors } = parsePagination(query);
+
+    const sort = query.sort ?? DEFAULT_SORT;
+    if (!SORT_FIELDS.includes(sort)) {
+        errors.push({ field: 'sort', message: `sort must be one of: ${SORT_FIELDS.join(', ')}.` });
+    }
+
+    const order = query.order ?? DEFAULT_ORDER;
+    if (!SORT_ORDERS.includes(order)) {
+        errors.push({ field: 'order', message: 'order must be asc or desc.' });
+    }
+
+    return { page, limit, sort, order, errors };
+};
+
 const getBookingsApi = async (req, res) => {
+    const { page, limit, sort, order, errors } = parseBookingListQuery(req.query);
+    if (errors.length > 0) {
+        return res.status(400).json({ errors });
+    }
+
     try {
-        if (isAdmin(req)) {
-            return res.status(200).json(await getAllBookings());
+        // Admins see every booking. Customers only see bookings where they are a passenger.
+        let filter = {};
+        if (!isAdmin(req)) {
+            const email = await getSessionEmail(req);
+            if (!email) {
+                return res.status(401).json({ message: 'Authentication required' });
+            }
+            filter = passengerEmailFilter(email);
         }
-        const email = await getSessionEmail(req);
-        if (!email) {
-            return res.status(200).json([]);
-        }
-        return res.status(200).json(await getFullBookingsByPassengerEmail(email));
+
+        const { bookings, totalItems } = await getBookingsPage({
+            filter,
+            page,
+            limit,
+            sort,
+            order: order === 'asc' ? 1 : -1
+        });
+
+        return res.status(200).json({
+            data: bookings,
+            query: { sort, order },
+            pagination: buildPaginationMeta(page, limit, totalItems)
+        });
     } catch (error) {
         console.error('GET /api/bookings failed:', error.message);
         return res.status(500).json({ error: 'Internal server error' });
