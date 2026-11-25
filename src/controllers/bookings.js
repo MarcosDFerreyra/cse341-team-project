@@ -1,5 +1,6 @@
 import {
     getAllBookings,
+    getFullBookingsByPassengerEmail,
     getBookingsByPassengerEmail,
     getBookingById,
     updateBookingById,
@@ -7,6 +8,7 @@ import {
     isPassenger
 } from '../models/bookings.js';
 import { User } from '../models/schemas/users.js';
+import { findUserById } from '../models/users.js';
 import { TICKET_CLASSES, DAYS_OF_WEEK, MAX_PASSENGERS } from '../models/schemas/bookings.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -95,7 +97,7 @@ const getBookingsApi = async (req, res) => {
         if (!email) {
             return res.status(200).json([]);
         }
-        return res.status(200).json(await getBookingsByPassengerEmail(email));
+        return res.status(200).json(await getFullBookingsByPassengerEmail(email));
     } catch (error) {
         console.error('GET /api/bookings failed:', error.message);
         return res.status(500).json({ error: 'Internal server error' });
@@ -144,4 +146,30 @@ const bookingAdminPage = (req, res) => {
     });
 };
 
-export { getBookingsApi, updateBookingApi, deleteBookingApi, bookingAdminPage, validateBookingChanges };
+/**
+ * API controller: returns the bookings for the signed-in user (user dashboard).
+ * The email comes from the user's account, never from the request, so users cannot ask for other people's bookings.
+ */
+const getMyBookings = async (req, res) => {
+    try {
+        const user = await findUserById(req.user.id);
+
+        if (!user) {
+            return res.status(401).json({
+                error: 'Authentication required'
+            });
+        }
+
+        const bookings = await getBookingsByPassengerEmail(user.email);
+
+        return res.status(200).json(bookings);
+    } catch (error) {
+        console.error('Error fetching bookings:', error);
+
+        return res.status(500).json({
+            error: 'Failed to fetch bookings'
+        });
+    }
+};
+
+export { getMyBookings, getBookingsApi, updateBookingApi, deleteBookingApi, bookingAdminPage, validateBookingChanges };
