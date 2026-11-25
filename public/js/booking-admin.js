@@ -14,9 +14,15 @@ const pageInfoEl = document.getElementById('page-info');
 const previousButton = document.getElementById('page-previous');
 const nextButton = document.getElementById('page-next');
 
+const filtersForm = document.getElementById('bookings-filters');
+
 // The page shows 10 bookings at a time.
 const PAGE_SIZE = 10;
 let currentPage = 1;
+
+// The filters that are used now. They only change when the user clicks
+// "Apply filters" or "Clear", so Next and Previous keep the same filters.
+let activeFilters = {};
 
 const dialog = document.getElementById('booking-edit-dialog');
 const form = document.getElementById('booking-edit-form');
@@ -44,6 +50,7 @@ const readError = async (response) => {
     try {
         const body = await response.json();
         if (body.details) return `${body.error}: ${body.details.join('; ')}`;
+        if (body.errors) return body.errors.map((e) => e.message).join(' ');
         return body.error || body.message || `Request failed (${response.status})`;
     } catch {
         return `Request failed (${response.status})`;
@@ -80,6 +87,10 @@ const renderBookings = (bookings) => {
     listEl.replaceChildren(fragment);
     tableEl.hidden = bookings.length === 0;
     emptyEl.hidden = bookings.length !== 0;
+    const hasFilters = ['ticketClass', 'createdAfter', 'createdBefore'].some((key) => activeFilters[key]);
+    emptyEl.textContent = hasFilters
+        ? 'No bookings match these filters.'
+        : 'No bookings found.';
 };
 
 // Show "Page 2 of 3 (23 bookings)" and turn the buttons on or off
@@ -95,7 +106,7 @@ const renderPagination = (pagination) => {
 const loadBookings = async (page = currentPage) => {
     errorEl.hidden = true;
     try {
-        const params = new URLSearchParams({ page, limit: PAGE_SIZE });
+        const params = new URLSearchParams({ ...activeFilters, page, limit: PAGE_SIZE });
         const response = await fetch(`/api/bookings?${params}`, { headers: { Accept: 'application/json' } });
         if (handleUnauthorized(response)) return;
         if (!response.ok) throw new Error(await readError(response));
@@ -113,8 +124,12 @@ const loadBookings = async (page = currentPage) => {
         renderBookings(data);
         renderPagination(pagination);
     } catch (error) {
+        // For example a 400 when "Booked from" is after "Booked to".
         errorEl.textContent = `Could not load bookings. ${error.message}`;
         errorEl.hidden = false;
+        tableEl.hidden = true;
+        emptyEl.hidden = true;
+        paginationEl.hidden = true;
     } finally {
         loadingEl.hidden = true;
     }
@@ -220,6 +235,28 @@ listEl.addEventListener('click', (event) => {
     if (!button) return;
     if (button.dataset.action === 'edit') openEditDialog(button.dataset.id);
     if (button.dataset.action === 'delete') deleteBooking(button.dataset.id);
+});
+
+// Read the filter form and keep only the fields that have a value,
+// so an empty field means "no filter" and is not sent to the API.
+const readFilters = () => {
+    const values = Object.fromEntries(new FormData(filtersForm));
+    return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''));
+};
+
+// New filters can change the number of pages, so we always start again at page 1.
+filtersForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    activeFilters = readFilters();
+    showStatus('');
+    loadBookings(1);
+});
+
+document.getElementById('filters-clear').addEventListener('click', () => {
+    filtersForm.reset();
+    activeFilters = {};
+    showStatus('');
+    loadBookings(1);
 });
 
 previousButton.addEventListener('click', () => loadBookings(currentPage - 1));
