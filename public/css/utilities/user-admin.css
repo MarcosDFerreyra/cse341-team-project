@@ -13,6 +13,56 @@
         color: var(--clr-text-muted);
     }
 
+    .user-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--space-md);
+
+        .user-filter-field {
+            display: grid;
+            gap: var(--space-xs);
+        }
+
+        label {
+            font-size: var(--font-size-sm);
+            color: var(--clr-text-muted);
+        }
+
+        input,
+        select {
+            padding: var(--space-sm) var(--space-md);
+            background-color: var(--clr-surface);
+            border: 1px solid var(--clr-border);
+            border-radius: var(--radius-md);
+            color: var(--clr-text-primary);
+            font: inherit;
+        }
+
+        input {
+            min-width: 16rem;
+        }
+
+        button {
+            padding: var(--space-sm) var(--space-lg);
+            background-color: var(--clr-surface);
+            border: 1px solid var(--clr-border);
+            border-radius: var(--radius-md);
+            font: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background-color: var(--clr-primary-pale);
+                border-color: var(--clr-primary-light);
+            }
+        }
+    }
+
+    .user-admin-filter-summary {
+        margin: 0;
+        font-weight: 500;
+    }
+
     .user-admin-state {
         padding: var(--space-md);
         text-align: center;
