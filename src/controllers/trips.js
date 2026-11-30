@@ -55,8 +55,7 @@ const listTripsPage = async (req, res) => {
     });
 };
 
-const allowedSortFields = ['name', 'description', 'region', 'startStation',
-    'endStation', 'duration', 'distance', 'highlights', 'bestSeason', 'operatingMonths'];
+const allowedSortFields = ['name', 'region', 'distance', 'bestSeason'];
 
 const parsePositiveInteger = (value, defaultValue) => {
     if (value === undefined) {
