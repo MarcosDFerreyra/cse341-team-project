@@ -1,6 +1,6 @@
 
 import { Router } from 'express';
-import { getAllTripsApi, getTripByIdApi } from '../controllers/trips.js';
+import { getAllTripsApi, getTripByIdApi, paginationTripsHandler } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
@@ -128,20 +128,6 @@ const apiRouter = Router();
  *           type: string
  *           example: Major transportation hub in central Japan.
  *
- *     Error:
- *       type: object
- *       properties:
- *         error:
- *           type: string
- *           description: Short message explaining what went wrong
- *       example:
- *         error: Internal server error
- */
-
-/**
- * @openapi
- * components:
- *   schemas:
  *     Schedule:
  *       type: object
  *       properties:
@@ -168,24 +154,123 @@ const apiRouter = Router();
  *         status:
  *           type: boolean
  *           example: true
+ *
+ *     Pagination:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           description: Current page number
+ *           example: 2
+ *         limit:
+ *           type: integer
+ *           description: Number of trips per page
+ *           example: 10
+ *         totalTrips:
+ *           type: integer
+ *           description: Total number of trips across all pages
+ *           example: 35
+ *         totalPages:
+ *           type: integer
+ *           description: Total number of pages
+ *           example: 4
+ *         nextPage:
+ *           type: boolean
+ *           description: True if there is a page after this one
+ *           example: true
+ *         previousPage:
+ *           type: boolean
+ *           description: True if there is a page before this one
+ *           example: true
+ *
+ *     ValidationError:
+ *       type: object
+ *       properties:
+ *         errors:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               field:
+ *                 type: string
+ *                 example: pagination
+ *               message:
+ *                 type: string
+ *                 example: page and limit must be valid positive numbers. Maximum limit is 50.
+ *
+ *     Error:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ *           description: Short message explaining what went wrong
+ *       example:
+ *         error: Internal server error
  */
 
 /**
  * @openapi
  * /api/trips:
  *   get:
- *     summary: Get all trips
- *     description: Returns every trip stored in the database. Returns an empty array if there are no trips.
+ *     summary: Get a paginated list of trips
+ *     description: Returns trips one page at a time, along with pagination details. Returns an empty data array if there are no trips on the requested page.
  *     tags: [Trips]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number to return
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         example: 2
+ *       - in: query
+ *         name: limit
+ *         description: Number of trips per page (maximum 50)
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *         example: 10
+ *       - in: query
+ *         name: sort
+ *         description: Field used to sort the trips
+ *         schema:
+ *           type: string
+ *           enum: [name, description, region, startStation, endStation, duration, distance, highlights, bestSeason, operatingMonths]
+ *           default: name
+ *       - in: query
+ *         name: order
+ *         description: Sort direction
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
  *     responses:
  *       200:
- *         description: An array of trips
+ *         description: A page of trips with pagination details
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Trip'
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Trip'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *       400:
+ *         description: Invalid page, limit or sort value
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ValidationError'
+ *             example:
+ *               errors:
+ *                 - field: pagination
+ *                   message: page and limit must be valid positive numbers. Maximum limit is 50.
  *       500:
  *         description: Unexpected server or database error
  *         content:
@@ -195,7 +280,7 @@ const apiRouter = Router();
  *             example:
  *               error: Internal server error
  */
-apiRouter.get('/trips', getAllTripsApi);
+apiRouter.get('/trips', paginationTripsHandler);
 
 /**
  * @openapi
@@ -649,5 +734,7 @@ apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
  *               error: Failed to fetch bookings
  */
 apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
+
+
 
 export default apiRouter;

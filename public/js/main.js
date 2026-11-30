@@ -154,17 +154,7 @@ const hookTripGrid = async () => {
         return;
 
     try {
-        const trips = await fetchTrips();
-        applyFilters(trips);
-        const regionSelect = document.getElementById('region-filter');
-        const seasonSelect = document.getElementById('season-filter');
-
-        if (regionSelect) {
-            regionSelect.addEventListener('change', () => applyFilters(trips));
-        }
-        if (seasonSelect) {
-            seasonSelect.addEventListener('change', () => applyFilters(trips));
-        }
+        await fetchTripsPagination(1);
         if (loading) {
             loading.hidden = true;
         }
@@ -179,7 +169,7 @@ const hookTripGrid = async () => {
         }
     }
 };
-
+   
 const applyFilters = (trips) => {
     const regionSelect = document.getElementById('region-filter');
     const seasonSelect = document.getElementById('season-filter');
@@ -211,16 +201,6 @@ const applyFilters = (trips) => {
 
         history.replaceState(null, '', url);
     }
-};
-
-const fetchTrips = async () => {
-    const response = await fetch("/api/trips");
-    if (!response.ok)
-        throw new Error(`failed to load trips (${response.status})`);
-
-    const response_json = await response.json();
-    const trips = response_json;
-    return trips;
 };
 
 const renderTrips = (trips) => {
@@ -259,6 +239,41 @@ const renderTrips = (trips) => {
     });
 
     return fragment;
+};
+
+const fetchTripsPagination = async (page) => {
+    const list = document.getElementById("trips-list");
+    const response = await fetch(`/api/trips?page=${page}&limit=10`);
+    if (!response.ok)
+        throw new Error(`failed to load trips (${response.status})`);
+
+    const response_json = await response.json();
+    list.replaceChildren(renderTrips(response_json.data));
+    paginationTrips(response_json.pagination);
+};
+
+const paginationTrips = (pagination) => {
+    const links = document.getElementById("paginationTrip");
+    links.replaceChildren();
+    const next = pagination.nextPage;
+    const previous = pagination.previousPage
+    if (previous) {
+        const prevButton = document.createElement("button");
+        prevButton.textContent = "Previous"
+        prevButton.addEventListener('click', async () => {
+            fetchTripsPagination(pagination.page - 1);
+        });
+        links.append(prevButton);
+    }
+    if (next) {
+        const nextButton = document.createElement("button");
+        nextButton.textContent = "Next"
+        nextButton.classList.add("pagination-next");
+        nextButton.addEventListener('click', async () => {
+            fetchTripsPagination(pagination.page + 1);
+        });
+        links.append(nextButton);
+    }
 };
 
 // Load station information when a user clicks the station information button.
