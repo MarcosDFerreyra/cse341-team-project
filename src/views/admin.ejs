@@ -1,12 +1,18 @@
 <%- include('./partials/header') %>
-    <h1> Welcome to the Admin Dashboard</h1>
-    <nav aria-label="Admin pages">
-        <ul>
-            <li><a href="/admin/bookings">Manage bookings</a></li>
-        </ul>
-    </nav>
-    <form action="/logout" method="post">
-        <button type="submit">Logout</button>
-    </form>
 
-<%- include('./partials/footer') %>
+    <div class="admin-page">
+        <h1>Welcome to the Admin Dashboard</h1>
+
+        <nav aria-label="Admin pages">
+            <ul>
+                <li><a href="/admin/bookings">Manage bookings</a></li>
+                <li><a href="/admin/users">Manage Users</a></li>
+            </ul>
+        </nav>
+
+        <form action="/logout" method="post">
+            <button type="submit">Logout</button>
+        </form>
+    </div>
+
+    <%- include('./partials/footer') %>

@@ -2,9 +2,15 @@
 import { Router } from 'express';
 import { getAllTripsApi, getTripByIdApi } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import {
+    getUsers,
+    updateUserAccount,
+    deleteUserAccount
+} from '../controllers/users.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
 import { requireApiLogin } from '../middleware/auth.js';
+
 const apiRouter = Router();
 
 /**
@@ -354,6 +360,11 @@ const getTripSchedules = (req, res) => {
 };
 
 apiRouter.get('/trips/:id/schedules', getTripSchedules);
+
+// User management routes
+apiRouter.get('/users', requireApiLogin, getUsers);
+apiRouter.put('/users/:id', requireApiLogin, updateUserAccount);
+apiRouter.delete('/users/:id', requireApiLogin, deleteUserAccount);
 
 /**
  * @openapi
