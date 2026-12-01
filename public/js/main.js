@@ -1,9 +1,18 @@
 
+
 const hookTrainsCatalog = async () => {
     const listEl = document.getElementById('trains-list');
     const templateEl = document.getElementById('train-card-template');
     const loadingEl = document.getElementById('trains-loading');
     const errorEl = document.getElementById('trains-error');
+
+    // Search and filter elements
+    const searchEl = document.getElementById('trains-search');
+    const operatorEl = document.getElementById('trains-operator');
+    const typeEl = document.getElementById('trains-type');
+    const powerEl = document.getElementById('trains-power');
+    const sortEl = document.getElementById('trains-sort');
+    const sortOrderEl = document.getElementById('trains-sort-order');
 
     // Pagination elements
     const paginationEl = document.getElementById('trains-pagination');
@@ -18,20 +27,80 @@ const hookTrainsCatalog = async () => {
     const limit = 10;
     let currentPage = 1;
     let pagination = null;
+    let activeController = null;
 
-    // Fetch and display trains for the requested page.
+    // Populate filter options using the available train records.
+    const populateFilterOptions = async () => {
+        const response = await fetch('/api/trains?limit=50');
+
+        if (!response.ok) {
+            throw new Error('Failed to load train filter options.');
+        }
+
+        const payload = await response.json();
+        const trains = payload.trains || [];
+
+        const populateSelect = (selectEl, field, defaultLabel) => {
+            if (!selectEl) return;
+
+            const values = [...new Set(
+                trains.map((train) => train[field]).filter(Boolean)
+            )].sort();
+
+            values.forEach((value) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = value;
+                selectEl.appendChild(option);
+            });
+        };
+
+        populateSelect(operatorEl, 'operator', 'All Operators');
+        populateSelect(typeEl, 'type', 'All Train Types');
+        populateSelect(powerEl, 'powerSource', 'All Power Sources');
+    };
+
+    // Fetch and display trains using the selected search and filters.
     const loadTrains = async () => {
+        if (activeController) {
+            activeController.abort();
+        }
+
+        activeController = new AbortController();
+
         try {
-            if (loadingEl) {
-                loadingEl.hidden = false;
+            if (loadingEl) loadingEl.hidden = false;
+            if (errorEl) errorEl.hidden = true;
+
+            const params = new URLSearchParams({
+                page: currentPage,
+                limit
+            });
+
+            if (searchEl?.value.trim()) {
+                params.set('search', searchEl.value.trim());
             }
 
-            if (errorEl) {
-                errorEl.hidden = true;
+            if (operatorEl?.value) {
+                params.set('operator', operatorEl.value);
+            }
+
+            if (typeEl?.value) {
+                params.set('type', typeEl.value);
+            }
+
+            if (powerEl?.value) {
+                params.set('powerSource', powerEl.value);
+            }
+
+            if (sortEl?.value) {
+                params.set('sortBy', sortEl.value);
+                params.set('sortOrder', sortOrderEl?.value || 'asc');
             }
 
             const response = await fetch(
-                `/api/trains?page=${currentPage}&limit=${limit}`
+                `/api/trains?${params.toString()}`,
+                { signal: activeController.signal }
             );
 
             if (!response.ok) {
@@ -65,24 +134,28 @@ const hookTrainsCatalog = async () => {
 
             listEl.replaceChildren(fragment);
 
-            // Update pagination controls.
+            // Update pagination information and controls.
             if (paginationEl && pagination) {
                 paginationEl.hidden = false;
 
-                pageInfoEl.textContent =
-                    `Page ${pagination.page} of ${pagination.totalPages}`;
+                pageInfoEl.textContent = pagination.totalItems === 0
+                    ? 'No trains found'
+                    : `Page ${pagination.page} of ${pagination.totalPages}`;
 
-                prevBtn.disabled = !pagination.hasPreviousPage;
-                nextBtn.disabled = !pagination.hasNextPage;
+                if (prevBtn) {
+                    prevBtn.disabled = !pagination.hasPreviousPage;
+                }
+
+                if (nextBtn) {
+                    nextBtn.disabled = !pagination.hasNextPage;
+                }
             }
 
-            if (loadingEl) {
-                loadingEl.hidden = true;
-            }
+            if (loadingEl) loadingEl.hidden = true;
         } catch (error) {
-            if (loadingEl) {
-                loadingEl.hidden = true;
-            }
+            if (error.name === 'AbortError') return;
+
+            if (loadingEl) loadingEl.hidden = true;
 
             if (errorEl) {
                 errorEl.hidden = false;
@@ -92,28 +165,47 @@ const hookTrainsCatalog = async () => {
         }
     };
 
-    // Move to the previous page.
-    if (prevBtn) {
-        prevBtn.addEventListener('click', () => {
-            if (pagination && pagination.hasPreviousPage) {
-                currentPage--;
-                loadTrains();
-            }
-        });
-    }
+    // Reset to the first page whenever search or filters change.
+    const handleFilterChange = () => {
+        currentPage = 1;
+        loadTrains();
+    };
 
-    // Move to the next page.
-    if (nextBtn) {
-        nextBtn.addEventListener('click', () => {
-            if (pagination && pagination.hasNextPage) {
-                currentPage++;
-                loadTrains();
-            }
-        });
-    }
+    searchEl?.addEventListener('input', handleFilterChange);
+    operatorEl?.addEventListener('change', handleFilterChange);
+    typeEl?.addEventListener('change', handleFilterChange);
+    powerEl?.addEventListener('change', handleFilterChange);
+    sortEl?.addEventListener('change', handleFilterChange);
+    sortOrderEl?.addEventListener('change', handleFilterChange);
 
-    // Load the first page when the trains page opens.
-    await loadTrains();
+    // Previous page.
+    prevBtn?.addEventListener('click', () => {
+        if (pagination?.hasPreviousPage) {
+            currentPage--;
+            loadTrains();
+        }
+    });
+
+    // Next page.
+    nextBtn?.addEventListener('click', () => {
+        if (pagination?.hasNextPage) {
+            currentPage++;
+            loadTrains();
+        }
+    });
+
+    try {
+        await populateFilterOptions();
+        await loadTrains();
+    } catch (error) {
+        if (loadingEl) loadingEl.hidden = true;
+
+        if (errorEl) {
+            errorEl.hidden = false;
+            errorEl.textContent =
+                'Unable to load trains right now. Please try again in a moment.';
+        }
+    }
 };
 
 
