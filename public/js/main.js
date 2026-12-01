@@ -5,53 +5,117 @@ const hookTrainsCatalog = async () => {
     const loadingEl = document.getElementById('trains-loading');
     const errorEl = document.getElementById('trains-error');
 
+    // Pagination elements
+    const paginationEl = document.getElementById('trains-pagination');
+    const prevBtn = document.getElementById('trains-prev');
+    const nextBtn = document.getElementById('trains-next');
+    const pageInfoEl = document.getElementById('trains-page-info');
+
     if (!listEl || !templateEl) {
         return;
     }
 
-    try {
-        const response = await fetch('/api/trains');
-        if (!response.ok) {
-            throw new Error(`Failed to load trains (${response.status})`);
+    const limit = 10;
+    let currentPage = 1;
+    let pagination = null;
+
+    // Fetch and display trains for the requested page.
+    const loadTrains = async () => {
+        try {
+            if (loadingEl) {
+                loadingEl.hidden = false;
+            }
+
+            if (errorEl) {
+                errorEl.hidden = true;
+            }
+
+            const response = await fetch(
+                `/api/trains?page=${currentPage}&limit=${limit}`
+            );
+
+            if (!response.ok) {
+                throw new Error(`Failed to load trains (${response.status})`);
+            }
+
+            const payload = await response.json();
+            const trains = payload.trains || [];
+            pagination = payload.pagination;
+
+            const fragment = document.createDocumentFragment();
+
+            trains.forEach((train) => {
+                const card = templateEl.content.cloneNode(true);
+                const imageEl = card.querySelector('[data-field="image"]');
+
+                imageEl.src = train.imageUrl;
+                imageEl.alt = train.imageAlt || `${train.name} train`;
+
+                card.querySelector('[data-field="name"]').textContent = train.name;
+                card.querySelector('[data-field="operator"]').textContent = train.operator;
+                card.querySelector('[data-field="type"]').textContent = train.type;
+                card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh} km/h`;
+                card.querySelector('[data-field="seats"]').textContent = `${train.capacity} seats`;
+                card.querySelector('[data-field="power"]').textContent = train.powerSource;
+                card.querySelector('[data-field="description"]').textContent = train.description;
+                card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
+
+                fragment.appendChild(card);
+            });
+
+            listEl.replaceChildren(fragment);
+
+            // Update pagination controls.
+            if (paginationEl && pagination) {
+                paginationEl.hidden = false;
+
+                pageInfoEl.textContent =
+                    `Page ${pagination.page} of ${pagination.totalPages}`;
+
+                prevBtn.disabled = !pagination.hasPreviousPage;
+                nextBtn.disabled = !pagination.hasNextPage;
+            }
+
+            if (loadingEl) {
+                loadingEl.hidden = true;
+            }
+        } catch (error) {
+            if (loadingEl) {
+                loadingEl.hidden = true;
+            }
+
+            if (errorEl) {
+                errorEl.hidden = false;
+                errorEl.textContent =
+                    'Unable to load trains right now. Please try again in a moment.';
+            }
         }
+    };
 
-        const payload = await response.json();
-        const trains = payload.trains || [];
-        const fragment = document.createDocumentFragment();
-
-        trains.forEach((train) => {
-            const card = templateEl.content.cloneNode(true);
-            const imageEl = card.querySelector('[data-field="image"]');
-
-            imageEl.src = train.imageUrl;
-            imageEl.alt = train.imageAlt || `${train.name} train`;
-
-            card.querySelector('[data-field="name"]').textContent = train.name;
-            card.querySelector('[data-field="operator"]').textContent = train.operator;
-            card.querySelector('[data-field="type"]').textContent = train.type;
-            card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh} km/h`;
-            card.querySelector('[data-field="seats"]').textContent = `${train.capacity} seats`;
-            card.querySelector('[data-field="power"]').textContent = train.powerSource;
-            card.querySelector('[data-field="description"]').textContent = train.description;
-            card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
-
-            fragment.appendChild(card);
+    // Move to the previous page.
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            if (pagination && pagination.hasPreviousPage) {
+                currentPage--;
+                loadTrains();
+            }
         });
-
-        listEl.replaceChildren(fragment);
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-    } catch (error) {
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-        if (errorEl) {
-            errorEl.hidden = false;
-            errorEl.textContent = 'Unable to load trains right now. Please try again in a moment.';
-        }
     }
+
+    // Move to the next page.
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            if (pagination && pagination.hasNextPage) {
+                currentPage++;
+                loadTrains();
+            }
+        });
+    }
+
+    // Load the first page when the trains page opens.
+    await loadTrains();
 };
+
 
 const hookTripSchedules = async () => {
     const listEl = document.getElementById('schedules-list');
@@ -184,10 +248,9 @@ const applyFilters = (trips) => {
     const regionSelect = document.getElementById('region-filter');
     const seasonSelect = document.getElementById('season-filter');
     const list = document.getElementById('trips-list');
-
     if (regionSelect && seasonSelect) {
         const region = regionSelect.value;
-        const season = seasonSelect.value;
+        const season = seasonSelect.value
         const filter = trips.filter((trip) =>
             (region === 'all' || trip.region === region) &&
             (season === 'all' || trip.bestSeason === season)
@@ -211,10 +274,11 @@ const applyFilters = (trips) => {
 
         history.replaceState(null, '', url);
     }
+
 };
 
 const fetchTrips = async () => {
-    const response = await fetch("/api/trips");
+    const response = await fetch("/api/trips")
     if (!response.ok)
         throw new Error(`failed to load trips (${response.status})`);
 
@@ -256,91 +320,13 @@ const renderTrips = (trips) => {
         });
 
         fragment.appendChild(card);
-    });
 
+    });
     return fragment;
-};
-
-// Load station information when a user clicks the station information button.
-const hookStationDetails = () => {
-    const buttons = document.querySelectorAll('.station-info-btn');
-
-    buttons.forEach((button) => {
-        button.addEventListener('click', async () => {
-            const stationId = button.dataset.stationId;
-            const details = button.nextElementSibling;
-
-            // Close the station information if it is already open.
-            if (!details.hidden) {
-                details.hidden = true;
-                button.setAttribute('aria-expanded', 'false');
-                return;
-            }
-
-            details.hidden = false;
-            button.setAttribute('aria-expanded', 'true');
-
-            // Use the previously loaded information instead of making another request.
-            if (details.dataset.loaded === 'true') {
-                return;
-            }
-
-            const loading = document.createElement('p');
-            loading.className = 'station-details-loading';
-            loading.textContent = 'Loading station information...';
-            details.replaceChildren(loading);
-
-            try {
-                const response = await fetch(
-                    `/api/stations/${encodeURIComponent(stationId)}`
-                );
-
-                if (!response.ok) {
-                    throw new Error(`Failed to load station (${response.status})`);
-                }
-
-                const station = await response.json();
-
-                const heading = document.createElement('h4');
-                heading.textContent = station.name;
-
-                const prefecture = document.createElement('p');
-                prefecture.textContent = `Prefecture: ${station.prefecture}`;
-
-                const region = document.createElement('p');
-                region.textContent = `Region: ${station.region}`;
-
-                const facilities = document.createElement('p');
-                facilities.textContent =
-                    `Facilities: ${(station.facilities || []).join(', ')}`;
-
-                const description = document.createElement('p');
-                description.textContent = station.description;
-
-                details.replaceChildren(
-                    heading,
-                    prefecture,
-                    region,
-                    facilities,
-                    description
-                );
-
-                details.dataset.loaded = 'true';
-            } catch (error) {
-                const errorMessage = document.createElement('p');
-                errorMessage.className = 'station-details-error';
-                errorMessage.textContent =
-                    'Unable to load station information. Please try again.';
-
-                details.replaceChildren(errorMessage);
-            }
-        });
-    });
 };
 
 document.addEventListener('DOMContentLoaded', () => {
     hookTrainsCatalog();
     hookTripSchedules();
     hookTripGrid();
-    hookStationDetails();
 });
