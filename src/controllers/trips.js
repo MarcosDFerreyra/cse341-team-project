@@ -1,16 +1,6 @@
-import { getAllTrips, getTripById, getPaginationsTrips } from '../models/trips.js';
+import { getTripById, getPaginationsTrips } from '../models/trips.js';
 import { getDb } from '../db/connect.js';
 
-const getAllTripsApi = async (req, res) => {
-    try {
-        const trips = await getAllTrips();
-        return res.status(200).json(trips);
-    }
-    catch (error) {
-        console.log("GET/trips failed");
-        return res.status(500).json({ error: "Internal Server error", message: error.message });
-    }
-};
 
 const getTripByIdApi = async (req, res) => {
     const id = req.params.id;
@@ -55,8 +45,7 @@ const listTripsPage = async (req, res) => {
     });
 };
 
-const allowedSortFields = ['name', 'description', 'region', 'startStation',
-    'endStation', 'duration', 'distance', 'highlights', 'bestSeason', 'operatingMonths'];
+const allowedSortFields = ['name', 'region', 'distance', 'bestSeason'];
 
 const parsePositiveInteger = (value, defaultValue) => {
     if (value === undefined) {
@@ -92,8 +81,35 @@ const paginationTripsHandler = async (req, res, next) => {
         const sort = req.query.sort || 'name';
         const order = req.query.order === 'desc' ? -1 : 1;
 
+        const { region, season, q} = req.query;
+        const filter = {};
+
+        if (season && season !== "all") {
+            filter.bestSeason = season
+        }
+        if (region && region !== "all") {
+            filter.region = region
+        }
+        if (q !== undefined) {
+            if (typeof q !== 'string') {
+                return res.status(400).json({
+                    errors: [{ field: 'q', message: 'Search text must be a single string.' }]
+                });
+            }
+            const searchText = req.query.q.trim();
+
+            if (!searchText || searchText.length > 100) {
+                return res.status(400).json({
+                    errors: [{ field: 'q', message: 'Search text must be between 1 and 100 characters.' }]
+                });
+            }
+
+            filter.$text = { $search: searchText };
+        }
+
+
         const { trips, totalTrips } = await getPaginationsTrips({
-            filter: {},
+            filter,
             page,
             limit,
             sort,
@@ -101,6 +117,7 @@ const paginationTripsHandler = async (req, res, next) => {
         });
         return res.status(200).json({
             data: trips,
+            query: q, 
             pagination: {
                 page,
                 limit,
@@ -112,8 +129,8 @@ const paginationTripsHandler = async (req, res, next) => {
         });
     }
     catch (error) {
-        next(error);
+        return next(error);
     }
 }
 
-export { getAllTripsApi, getTripByIdApi, tripDetails, listTripsPage, paginationTripsHandler };
+export { getTripByIdApi, tripDetails, listTripsPage, paginationTripsHandler };

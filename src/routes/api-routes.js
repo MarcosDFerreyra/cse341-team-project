@@ -1,6 +1,6 @@
 
 import { Router } from 'express';
-import { getAllTripsApi, getTripByIdApi, paginationTripsHandler } from '../controllers/trips.js';
+import { getTripByIdApi, paginationTripsHandler } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
@@ -161,7 +161,7 @@ const apiRouter = Router();
  *         page:
  *           type: integer
  *           description: Current page number
- *           example: 2
+ *           example: 1
  *         limit:
  *           type: integer
  *           description: Number of trips per page
@@ -212,8 +212,8 @@ const apiRouter = Router();
  * @openapi
  * /api/trips:
  *   get:
- *     summary: Get a paginated list of trips
- *     description: Returns trips one page at a time, along with pagination details. Returns an empty data array if there are no trips on the requested page.
+ *     summary: Get a paginated list of trips, with optional filters and search
+ *     description: Returns trips one page at a time, along with pagination details. Trips can be filtered by region and season, and searched by keyword in their name or description. Filters can be combined, and the pagination totals only count the matching trips. Returns an empty data array if no trips match.
  *     tags: [Trips]
  *     parameters:
  *       - in: query
@@ -223,7 +223,7 @@ const apiRouter = Router();
  *           type: integer
  *           minimum: 1
  *           default: 1
- *         example: 2
+ *         example: 1
  *       - in: query
  *         name: limit
  *         description: Number of trips per page (maximum 50)
@@ -238,7 +238,7 @@ const apiRouter = Router();
  *         description: Field used to sort the trips
  *         schema:
  *           type: string
- *           enum: [name, description, region, startStation, endStation, duration, distance, highlights, bestSeason, operatingMonths]
+ *           enum: [name, region, distance, bestSeason]
  *           default: name
  *       - in: query
  *         name: order
@@ -247,6 +247,26 @@ const apiRouter = Router();
  *           type: string
  *           enum: [asc, desc]
  *           default: asc
+ *       - in: query
+ *         name: region
+ *         description: Only return trips in this region. Use "all" or leave it empty for every region.
+ *         schema:
+ *           type: string
+ *         example: kansai
+ *       - in: query
+ *         name: season
+ *         description: Only return trips whose best season matches this value. Use "all" or leave it empty for every season.
+ *         schema:
+ *           type: string
+ *         example: autumn
+ *       - in: query
+ *         name: q
+ *         description: Keyword search in the trip name and description (1 to 100 characters). Matches whole words, ignoring case.
+ *         schema:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *         example: gorge
  *     responses:
  *       200:
  *         description: A page of trips with pagination details
@@ -262,15 +282,24 @@ const apiRouter = Router();
  *                 pagination:
  *                   $ref: '#/components/schemas/Pagination'
  *       400:
- *         description: Invalid page, limit or sort value
+ *         description: Invalid page, limit, sort or search value
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ValidationError'
- *             example:
- *               errors:
- *                 - field: pagination
- *                   message: page and limit must be valid positive numbers. Maximum limit is 50.
+ *             examples:
+ *               pagination:
+ *                 summary: Invalid page or limit
+ *                 value:
+ *                   errors:
+ *                     - field: pagination
+ *                       message: page and limit must be valid positive numbers. Maximum limit is 50.
+ *               search:
+ *                 summary: Invalid search text
+ *                 value:
+ *                   errors:
+ *                     - field: q
+ *                       message: Search text must be between 1 and 100 characters.
  *       500:
  *         description: Unexpected server or database error
  *         content:

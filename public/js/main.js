@@ -243,7 +243,7 @@ const renderTrips = (trips) => {
 
 const fetchTripsPagination = async (page) => {
     const list = document.getElementById("trips-list");
-    const response = await fetch(`/api/trips?page=${page}&limit=10`);
+    const response = await fetch(`/api/trips?page=${page}&limit=2`);
     if (!response.ok)
         throw new Error(`failed to load trips (${response.status})`);
 
