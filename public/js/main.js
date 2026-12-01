@@ -149,6 +149,9 @@ const hookTripGrid = async () => {
     const template = document.getElementById("trips-card-template");
     const loading = document.getElementById("trips-loading");
     const errorTrip = document.getElementById("trips-error");
+    const searchQuery = document.getElementById("inputFilter");
+    const regionQuery = document.getElementById("region-filter");
+    const seasonQuery = document.getElementById("season-filter");
 
     if (!list || !template)
         return;
@@ -158,6 +161,17 @@ const hookTripGrid = async () => {
         if (loading) {
             loading.hidden = true;
         }
+
+        searchQuery.addEventListener("change",async () => {
+            await fetchTripsPagination(1);
+        })
+
+        seasonQuery.addEventListener("change", async () => {
+            await fetchTripsPagination(1);
+        })
+        regionQuery.addEventListener("change", async () => {
+            await fetchTripsPagination(1);
+        })
     }
     catch (error) {
         if (loading) {
@@ -167,39 +181,6 @@ const hookTripGrid = async () => {
             errorTrip.hidden = false;
             errorTrip.textContent = 'Unable to load trips right now. Please try again in a moment.';
         }
-    }
-};
-   
-const applyFilters = (trips) => {
-    const regionSelect = document.getElementById('region-filter');
-    const seasonSelect = document.getElementById('season-filter');
-    const list = document.getElementById('trips-list');
-
-    if (regionSelect && seasonSelect) {
-        const region = regionSelect.value;
-        const season = seasonSelect.value;
-        const filter = trips.filter((trip) =>
-            (region === 'all' || trip.region === region) &&
-            (season === 'all' || trip.bestSeason === season)
-        );
-
-        list.replaceChildren(renderTrips(filter));
-
-        const url = new URL(window.location.href);
-
-        if (region === 'all') {
-            url.searchParams.delete('region');
-        } else {
-            url.searchParams.set('region', region);
-        }
-
-        if (season === 'all') {
-            url.searchParams.delete('season');
-        } else {
-            url.searchParams.set('season', season);
-        }
-
-        history.replaceState(null, '', url);
     }
 };
 
@@ -243,7 +224,24 @@ const renderTrips = (trips) => {
 
 const fetchTripsPagination = async (page) => {
     const list = document.getElementById("trips-list");
-    const response = await fetch(`/api/trips?page=${page}&limit=2`);
+
+    const q = document.getElementById("inputFilter").value.trim();
+    const region = document.getElementById("region-filter").value;
+    const season = document.getElementById("season-filter").value;
+
+    const params = new URLSearchParams();
+    params.append("page", page);
+    params.append("limit", 2);
+    if (q) {
+        params.append("q", q);
+    }
+    if (region !== "all") {
+        params.append("region", region);
+    }
+    if (season !== "all") {
+        params.append("season", season);
+    }
+    const response = await fetch(`/api/trips?${params}`);
     if (!response.ok)
         throw new Error(`failed to load trips (${response.status})`);
 
