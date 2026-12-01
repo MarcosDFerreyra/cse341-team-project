@@ -231,7 +231,7 @@ const fetchTripsPagination = async (page) => {
 
     const params = new URLSearchParams();
     params.append("page", page);
-    params.append("limit", 2);
+    params.append("limit", 10);
     if (q) {
         params.append("q", q);
     }
