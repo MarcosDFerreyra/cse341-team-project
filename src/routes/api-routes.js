@@ -7,6 +7,8 @@ import {
     updateUserAccount,
     deleteUserAccount
 } from '../controllers/users.js';
+import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
+import { getAllStations, getStationById } from '../controllers/stations.js';
 import { requireApiLogin } from '../middleware/auth.js';
 
 const apiRouter = Router();
@@ -16,6 +18,8 @@ const apiRouter = Router();
  * tags:
  *   - name: Trips
  *     description: Rail trips offered by Kizuna Rail
+ *   - name: Stations
+ *     description: Railway stations available in Kizuna Rail
  *
  * components:
  *   schemas:
@@ -95,6 +99,40 @@ const apiRouter = Router();
  *           type: string
  *           description: Alternative text for the trip image
  *           example: Alpine Panorama Express train in the Japanese Alps
+ *
+ *     Station:
+ *       type: object
+ *       required:
+ *         - id
+ *         - name
+ *         - prefecture
+ *         - region
+ *         - facilities
+ *         - description
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: nagoya
+ *         name:
+ *           type: string
+ *           example: Nagoya Station
+ *         prefecture:
+ *           type: string
+ *           example: Aichi
+ *         region:
+ *           type: string
+ *           example: central
+ *         facilities:
+ *           type: array
+ *           items:
+ *             type: string
+ *           example:
+ *             - restaurant
+ *             - shop
+ *             - restroom
+ *         description:
+ *           type: string
+ *           example: Major transportation hub in central Japan.
  *
  *     Error:
  *       type: object
@@ -208,6 +246,52 @@ apiRouter.get('/trips/:id', getTripByIdApi);
 
 /**
  * @openapi
+ * /api/stations:
+ *   get:
+ *     summary: Get all stations
+ *     tags: [Stations]
+ *     responses:
+ *       200:
+ *         description: List of all stations
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Station'
+ *       500:
+ *         description: Internal server error
+ */
+apiRouter.get('/stations', getAllStations);
+
+/**
+ * @openapi
+ * /api/stations/{id}:
+ *   get:
+ *     summary: Get a station by ID
+ *     tags: [Stations]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Station found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Station'
+ *       404:
+ *         description: Station not found
+ *       500:
+ *         description: Internal server error
+ */
+apiRouter.get('/stations/:id', getStationById);
+
+/**
+ * @openapi
  * /api/trips/{id}/schedules:
  *   get:
  *     summary: Get the schedules for a trip
@@ -281,5 +365,300 @@ apiRouter.get('/trips/:id/schedules', getTripSchedules);
 apiRouter.get('/users', requireApiLogin, getUsers);
 apiRouter.put('/users/:id', requireApiLogin, updateUserAccount);
 apiRouter.delete('/users/:id', requireApiLogin, deleteUserAccount);
+
+/**
+ * @openapi
+ * tags:
+ *   - name: Bookings
+ *     description: Bookings (confirmations). Requires a signed-in session. Admins can see and change every booking; customers only the bookings where their email is a passenger.
+ *
+ * components:
+ *   schemas:
+ *     Passenger:
+ *       type: object
+ *       required: [firstName, lastName, email]
+ *       properties:
+ *         firstName:
+ *           type: string
+ *           example: Yuki
+ *         lastName:
+ *           type: string
+ *           example: Tanaka
+ *         email:
+ *           type: string
+ *           format: email
+ *           example: yuki.tanaka@example.com
+ *         phone:
+ *           type: string
+ *           example: +81 120-555-1234
+ *     Booking:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Confirmation code
+ *           example: JRAB12CD34
+ *         createdAt:
+ *           type: string
+ *           format: date-time
+ *           example: '2026-11-20T15:30:00.000Z'
+ *         scheduleId:
+ *           type: string
+ *           example: '1'
+ *         tripId:
+ *           type: string
+ *           example: alpine-panorama
+ *         ticketClass:
+ *           type: string
+ *           enum: [standard, premium, first]
+ *           example: standard
+ *         selectedDay:
+ *           type: string
+ *           enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+ *           example: monday
+ *         passengers:
+ *           type: array
+ *           minItems: 1
+ *           maxItems: 8
+ *           items:
+ *             $ref: '#/components/schemas/Passenger'
+ *     BookingUpdate:
+ *       type: object
+ *       description: Send at least one of these fields. Other fields are ignored.
+ *       properties:
+ *         ticketClass:
+ *           type: string
+ *           enum: [standard, premium, first]
+ *         selectedDay:
+ *           type: string
+ *           enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+ *         passengers:
+ *           type: array
+ *           minItems: 1
+ *           maxItems: 8
+ *           items:
+ *             $ref: '#/components/schemas/Passenger'
+ *       example:
+ *         ticketClass: premium
+ *         selectedDay: friday
+ *     AuthError:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *       example:
+ *         message: Authentication required
+ */
+
+/**
+ * @openapi
+ * /api/bookings:
+ *   get:
+ *     summary: Get the bookings the signed-in user can see
+ *     description: Admins get every booking. Customers get only the bookings where their email matches a passenger email (not case-sensitive). Newest first.
+ *     tags: [Bookings]
+ *     responses:
+ *       200:
+ *         description: A list of bookings (can be empty)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Booking'
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+apiRouter.get('/bookings', requireApiLogin, getBookingsApi);
+
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   put:
+ *     summary: Update a booking
+ *     description: Admins can update any booking. Customers can update only bookings where they are a passenger.
+ *     tags: [Bookings]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Confirmation code of the booking
+ *         schema:
+ *           type: string
+ *         example: JRAB12CD34
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/BookingUpdate'
+ *     responses:
+ *       200:
+ *         description: The updated booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Booking'
+ *       400:
+ *         description: The request body is not valid
+ *         content:
+ *           application/json:
+ *             example:
+ *               error: Invalid booking data
+ *               details: ['ticketClass must be one of: standard, premium, first']
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The user is not an admin and is not a passenger on this booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: You can only change bookings where you are a passenger
+ *       404:
+ *         description: No booking with this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Booking not found
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *   delete:
+ *     summary: Delete a booking
+ *     description: Admins can delete any booking. Customers can delete only bookings where they are a passenger.
+ *     tags: [Bookings]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Confirmation code of the booking
+ *         schema:
+ *           type: string
+ *         example: JRAB12CD34
+ *     responses:
+ *       204:
+ *         description: The booking was deleted
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The user is not an admin and is not a passenger on this booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: No booking with this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+apiRouter.put('/bookings/:id', requireApiLogin, updateBookingApi);
+apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     MyBooking:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Booking reference
+ *           example: JR4K2M9XQ
+ *         tripId:
+ *           type: string
+ *           example: alpine-panorama
+ *         tripName:
+ *           type: string
+ *           example: Alpine Panorama Express
+ *         ticketClass:
+ *           type: string
+ *           example: standard
+ *         selectedDay:
+ *           type: string
+ *           example: monday
+ *         passengerCount:
+ *           type: integer
+ *           example: 2
+ *         createdAt:
+ *           type: string
+ *           description: ISO 8601 date and time the booking was made
+ *           example: '2026-11-20T14:05:00.000Z'
+ */
+
+/**
+ * @openapi
+ * /api/users/me/bookings:
+ *   get:
+ *     summary: Get the signed-in user's bookings
+ *     description: >
+ *       Returns the bookings where one of the passengers has the same email address
+ *       as the signed-in user, newest first. Requires a signed-in session (cookie).
+ *       The email comes from the user's account, not from the request.
+ *     tags:
+ *       - Bookings
+ *     responses:
+ *       200:
+ *         description: A list of bookings (empty if the user has none)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/MyBooking'
+ *       401:
+ *         description: Not signed in, or the signed-in user no longer exists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             example:
+ *               message: Authentication required
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Failed to fetch bookings
+ */
+apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
 
 export default apiRouter;

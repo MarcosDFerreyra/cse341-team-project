@@ -1,0 +1,89 @@
+// src/models/bookings.js
+import Booking from './schemas/bookings.js';
+import { getAllTrips } from './trips.js';
+
+// Compare emails without caring about upper or lower case.
+const CASE_INSENSITIVE = { locale: 'en', strength: 2 };
+
+// Escape special characters so an email can be used safely inside a RegExp.
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Old bookings were saved without Mongoose, so emails may have capital letters.
+// This regex matches the whole email and ignores case.
+const emailMatcher = (email) => new RegExp(`^${escapeRegex(email.trim())}$`, 'i');
+
+/**
+ * Gets the bookings where one of the passengers has the given email, newest first.
+ * Only the fields the dashboard needs are returned, so other passengers' details stay private.
+ *
+ * @param {string} email - The email address to look for.
+ * @returns {Promise<Array>} The matching bookings (empty if there are none).
+ */
+const getBookingsByPassengerEmail = async (email) => {
+    const bookings = await Booking
+        .find({ 'passengers.email': email })
+        .collation(CASE_INSENSITIVE)
+        .sort({ createdAt: -1 })
+        .lean();
+
+    if (bookings.length === 0) {
+        return [];
+    }
+
+    const trips = await getAllTrips();
+    const tripNames = new Map(trips.map((trip) => [trip.id, trip.name]));
+
+    return bookings.map((booking) => ({
+        id: booking.id,
+        tripId: booking.tripId,
+        tripName: tripNames.get(booking.tripId) ?? booking.tripId,
+        ticketClass: booking.ticketClass,
+        selectedDay: booking.selectedDay,
+        passengerCount: booking.passengers.length,
+        createdAt: booking.createdAt
+    }));
+};
+
+// Booking admin page: every booking (admins), newest first, with all fields.
+const getAllBookings = async () => {
+    return await Booking.find({}, { _id: 0 }).sort({ createdAt: -1 }).lean();
+};
+
+// Booking admin page: full bookings where the email is a passenger (customers).
+const getFullBookingsByPassengerEmail = async (email) => {
+    return await Booking.find({ 'passengers.email': emailMatcher(email) }, { _id: 0 })
+        .sort({ createdAt: -1 })
+        .lean();
+};
+
+const getBookingById = async (id) => {
+    return await Booking.findOne({ id }, { _id: 0 }).lean();
+};
+
+const updateBookingById = async (id, changes) => {
+    return await Booking.findOneAndUpdate(
+        { id },
+        { $set: changes },
+        { returnDocument: 'after', runValidators: true, projection: { _id: 0 } }
+    ).lean();
+};
+
+const deleteBookingById = async (id) => {
+    const result = await Booking.deleteOne({ id });
+    return result.deletedCount === 1;
+};
+
+const isPassenger = (booking, email) => {
+    const matcher = emailMatcher(email);
+    return (booking.passengers || []).some((passenger) => matcher.test(passenger.email || ''));
+};
+
+export {
+    getBookingsByPassengerEmail,
+    getAllBookings,
+    getFullBookingsByPassengerEmail,
+    getBookingById,
+    updateBookingById,
+    deleteBookingById,
+    isPassenger
+};

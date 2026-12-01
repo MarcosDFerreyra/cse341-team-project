@@ -7,6 +7,7 @@ const createUser = async (display_name, username, email, password) => {
     const customer_role = await Role.findOne({ name: "customer" });
     if (!customer_role)
         throw new Error("Default role not found");
+
     const passwordHash = await bcrypt.hash(password, 12);
 
     const newUser = await User.create({
@@ -16,16 +17,21 @@ const createUser = async (display_name, username, email, password) => {
         passwordHash,
         role: customer_role._id
     });
-    return newUser._id.toString()
+
+    return newUser._id.toString();
 };
 
 const findUserByEmail = async (email) => {
     return await User.findOne({ email }).populate("role");
-}
+};
+
+const findUserById = async (id) => {
+    return await User.findById(id);
+};
 
 const verifyPassword = async (password, password_hash) => {
     return bcrypt.compare(password, password_hash);
-}
+};
 
 // Get all users without exposing their password hashes.
 const getAllUsers = async () => {
@@ -60,6 +66,7 @@ const deleteUser = async (userId) => {
 export {
     createUser,
     findUserByEmail,
+    findUserById,
     verifyPassword,
     getAllUsers,
     getUserById,
