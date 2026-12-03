@@ -79,9 +79,10 @@ const validateBookingChanges = (body = {}) => {
     return { errors, changes };
 };
 
-// Load a booking and check that the signed-in user may change it.
+// Load a booking and check that the signed-in user may see or change it:
+// admins can use every booking, customers only bookings where they are a passenger.
 // Returns { booking } when allowed, or { status, error } when not.
-const loadBookingForChange = async (req) => {
+const loadBookingForUser = async (req, forbiddenMessage) => {
     const booking = await getBookingById(req.params.id);
     if (!booking) {
         return { status: 404, error: 'Booking not found' };
@@ -91,10 +92,13 @@ const loadBookingForChange = async (req) => {
     }
     const email = await getSessionEmail(req);
     if (!email || !isPassenger(booking, email)) {
-        return { status: 403, error: 'You can only change bookings where you are a passenger' };
+        return { status: 403, error: forbiddenMessage };
     }
     return { booking };
 };
+
+const loadBookingForChange = (req) =>
+    loadBookingForUser(req, 'You can only change bookings where you are a passenger');
 
 // Read and check page, limit, sort and order from the query string.
 // We build a new object from the accepted values and never pass req.query to Mongoose.
@@ -225,6 +229,20 @@ const getBookingsApi = async (req, res) => {
     }
 };
 
+// GET /api/bookings/:id: one booking, with the same access rule as PUT and DELETE.
+const getBookingApi = async (req, res) => {
+    try {
+        const access = await loadBookingForUser(req, 'You can only see bookings where you are a passenger');
+        if (access.error) {
+            return res.status(access.status).json({ error: access.error });
+        }
+        return res.status(200).json(access.booking);
+    } catch (error) {
+        console.error(`GET /api/bookings/${req.params.id} failed:`, error.message);
+        return res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
 const updateBookingApi = async (req, res) => {
     const { errors, changes } = validateBookingChanges(req.body);
     if (errors.length > 0) {
@@ -293,4 +311,4 @@ const getMyBookings = async (req, res) => {
     }
 };
 
-export { getMyBookings, getBookingsApi, updateBookingApi, deleteBookingApi, bookingAdminPage, validateBookingChanges };
+export { getMyBookings, getBookingsApi, getBookingApi, updateBookingApi, deleteBookingApi, bookingAdminPage, validateBookingChanges };
