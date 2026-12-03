@@ -765,6 +765,7 @@ apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
  */
 apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
 
+
 /**
  * @openapi
  * components:
