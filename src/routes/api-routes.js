@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { getAllTripsApi, getTripByIdApi } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
-import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
+import { getBookingsApi, getBookingApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
 import { requireApiLogin } from '../middleware/auth.js';
 const apiRouter = Router();
@@ -599,6 +599,53 @@ apiRouter.get('/bookings', requireApiLogin, getBookingsApi);
 /**
  * @openapi
  * /api/bookings/{id}:
+ *   get:
+ *     summary: Get one booking
+ *     description: Admins can get any booking. Customers can get only bookings where they are a passenger.
+ *     tags: [Bookings]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Confirmation code of the booking
+ *         schema:
+ *           type: string
+ *         example: JRAB12CD34
+ *     responses:
+ *       200:
+ *         description: The booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Booking'
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The user is not an admin and is not a passenger on this booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: You can only see bookings where you are a passenger
+ *       404:
+ *         description: No booking with this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Booking not found
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *   put:
  *     summary: Update a booking
  *     description: Admins can update any booking. Customers can update only bookings where they are a passenger.
@@ -699,6 +746,7 @@ apiRouter.get('/bookings', requireApiLogin, getBookingsApi);
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
+apiRouter.get('/bookings/:id', requireApiLogin, getBookingApi);
 apiRouter.put('/bookings/:id', requireApiLogin, updateBookingApi);
 apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
 
