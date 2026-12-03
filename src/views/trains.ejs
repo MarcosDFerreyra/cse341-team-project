@@ -11,6 +11,34 @@
     <div class="trains-state" id="trains-loading">Loading trains...</div>
     <div class="trains-state trains-error" id="trains-error" hidden></div>
 
+    <div class="trains-filters">
+        <input type="search" id="trains-search" placeholder="Search trains by name or description...">
+    
+        <select id="trains-operator">
+            <option value="">All Operators</option>
+        </select>
+    
+        <select id="trains-type">
+            <option value="">All Train Types</option>
+        </select>
+    
+        <select id="trains-power">
+            <option value="">All Power Sources</option>
+        </select>
+    
+        <select id="trains-sort">
+            <option value="">Default Order</option>
+            <option value="name">Name</option>
+            <option value="maxSpeedKmh">Speed</option>
+            <option value="capacity">Capacity</option>
+        </select>
+    
+        <select id="trains-sort-order">
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+        </select>
+    </div>
+
     <div class="trains-grid" id="trains-list"></div>
 
     <div class="trains-pagination" id="trains-pagination" hidden>
