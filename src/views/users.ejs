@@ -1,0 +1,58 @@
+<%- include('./partials/header') %>
+<article class="user-admin-page">
+    <h1>User Admin</h1>
+    <p class="user-admin-note">Users are sorted by username, 10 per page. Search by display name, username, or email, or filter by role.</p>
+
+    <form class="user-filters" id="user-filters" role="search" aria-label="Search and filter users">
+        <div class="user-filter-field">
+            <label for="user-search">Search</label>
+            <input type="search" id="user-search" name="q" maxlength="100" placeholder="Name, username, or email" autocomplete="off">
+        </div>
+        <div class="user-filter-field">
+            <label for="user-role">Role</label>
+            <select id="user-role" name="role">
+                <option value="">All roles</option>
+                <option value="customer">Customer</option>
+                <option value="admin">Admin</option>
+            </select>
+        </div>
+        <button type="button" id="user-clear">Clear filters</button>
+    </form>
+    <p class="user-admin-filter-summary" id="users-filter-summary" hidden></p>
+
+    <div class="user-admin-state" id="users-loading">Loading users...</div>
+    <div class="user-admin-state" id="users-empty" hidden>No users found.</div>
+    <div class="user-admin-state user-admin-error" id="users-error" hidden></div>
+
+    <div class="user-table-wrapper" id="users-table-wrapper" hidden>
+        <table class="user-table" aria-label="Users">
+            <thead>
+                <tr>
+                    <th scope="col">Display name</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                </tr>
+            </thead>
+            <tbody id="users-list" aria-live="polite"></tbody>
+        </table>
+    </div>
+
+    <nav class="user-pagination" id="users-pagination" aria-label="User list pages" hidden>
+        <button type="button" id="users-previous">Previous</button>
+        <span id="users-page-info"></span>
+        <button type="button" id="users-next">Next</button>
+    </nav>
+    <p class="user-admin-summary" id="users-summary"></p>
+
+    <template id="user-row-template">
+        <tr>
+            <td data-field="display-name"></td>
+            <td data-field="username"></td>
+            <td data-field="email"></td>
+            <td data-field="role"></td>
+        </tr>
+    </template>
+</article>
+<script src="/js/user-admin.js"></script>
+<%- include('./partials/footer') %>

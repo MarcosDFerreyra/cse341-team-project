@@ -1,10 +1,11 @@
 
 import { Router } from 'express';
-import { getAllTripsApi, getTripByIdApi } from '../controllers/trips.js';
+import { getTripByIdApi, paginationTripsHandler } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import { getUsersApi } from '../controllers/user-admin.js';
+import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
-import { requireApiLogin } from '../middleware/auth.js';
 const apiRouter = Router();
 
 /**
@@ -128,20 +129,6 @@ const apiRouter = Router();
  *           type: string
  *           example: Major transportation hub in central Japan.
  *
- *     Error:
- *       type: object
- *       properties:
- *         error:
- *           type: string
- *           description: Short message explaining what went wrong
- *       example:
- *         error: Internal server error
- */
-
-/**
- * @openapi
- * components:
- *   schemas:
  *     Schedule:
  *       type: object
  *       properties:
@@ -168,24 +155,152 @@ const apiRouter = Router();
  *         status:
  *           type: boolean
  *           example: true
+ *
+ *     Pagination:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           description: Current page number
+ *           example: 1
+ *         limit:
+ *           type: integer
+ *           description: Number of trips per page
+ *           example: 10
+ *         totalTrips:
+ *           type: integer
+ *           description: Total number of trips across all pages
+ *           example: 35
+ *         totalPages:
+ *           type: integer
+ *           description: Total number of pages
+ *           example: 4
+ *         nextPage:
+ *           type: boolean
+ *           description: True if there is a page after this one
+ *           example: true
+ *         previousPage:
+ *           type: boolean
+ *           description: True if there is a page before this one
+ *           example: true
+ *
+ *     ValidationError:
+ *       type: object
+ *       properties:
+ *         errors:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               field:
+ *                 type: string
+ *                 example: pagination
+ *               message:
+ *                 type: string
+ *                 example: page and limit must be valid positive numbers. Maximum limit is 50.
+ *
+ *     Error:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ *           description: Short message explaining what went wrong
+ *       example:
+ *         error: Internal server error
  */
 
 /**
  * @openapi
  * /api/trips:
  *   get:
- *     summary: Get all trips
- *     description: Returns every trip stored in the database. Returns an empty array if there are no trips.
+ *     summary: Get a paginated list of trips, with optional filters and search
+ *     description: Returns trips one page at a time, along with pagination details. Trips can be filtered by region and season, and searched by keyword in their name or description. Filters can be combined, and the pagination totals only count the matching trips. Returns an empty data array if no trips match.
  *     tags: [Trips]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number to return
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         example: 1
+ *       - in: query
+ *         name: limit
+ *         description: Number of trips per page (maximum 50)
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *         example: 10
+ *       - in: query
+ *         name: sort
+ *         description: Field used to sort the trips
+ *         schema:
+ *           type: string
+ *           enum: [name, region, distance, bestSeason]
+ *           default: name
+ *       - in: query
+ *         name: order
+ *         description: Sort direction
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *       - in: query
+ *         name: region
+ *         description: Only return trips in this region. Use "all" or leave it empty for every region.
+ *         schema:
+ *           type: string
+ *         example: kansai
+ *       - in: query
+ *         name: season
+ *         description: Only return trips whose best season matches this value. Use "all" or leave it empty for every season.
+ *         schema:
+ *           type: string
+ *         example: autumn
+ *       - in: query
+ *         name: q
+ *         description: Keyword search in the trip name and description (1 to 100 characters). Matches whole words, ignoring case.
+ *         schema:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *         example: gorge
  *     responses:
  *       200:
- *         description: An array of trips
+ *         description: A page of trips with pagination details
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Trip'
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Trip'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *       400:
+ *         description: Invalid page, limit, sort or search value
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ValidationError'
+ *             examples:
+ *               pagination:
+ *                 summary: Invalid page or limit
+ *                 value:
+ *                   errors:
+ *                     - field: pagination
+ *                       message: page and limit must be valid positive numbers. Maximum limit is 50.
+ *               search:
+ *                 summary: Invalid search text
+ *                 value:
+ *                   errors:
+ *                     - field: q
+ *                       message: Search text must be between 1 and 100 characters.
  *       500:
  *         description: Unexpected server or database error
  *         content:
@@ -195,7 +310,7 @@ const apiRouter = Router();
  *             example:
  *               error: Internal server error
  */
-apiRouter.get('/trips', getAllTripsApi);
+apiRouter.get('/trips', paginationTripsHandler);
 
 /**
  * @openapi
@@ -649,5 +764,210 @@ apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
  *               error: Failed to fetch bookings
  */
 apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
+
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     UserSummary:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: 64f1a2b3c4d5e6f708192a3b
+ *         display_name:
+ *           type: string
+ *           example: Ada Lovelace
+ *         username:
+ *           type: string
+ *           example: ada
+ *         email:
+ *           type: string
+ *           example: ada@example.com
+ *         role:
+ *           type: string
+ *           nullable: true
+ *           example: customer
+ *     PaginationMetadata:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           example: 2
+ *         limit:
+ *           type: integer
+ *           example: 10
+ *         totalItems:
+ *           type: integer
+ *           description: Number of users that match the query
+ *           example: 48
+ *         totalPages:
+ *           type: integer
+ *           example: 5
+ *         hasNextPage:
+ *           type: boolean
+ *           example: true
+ *         hasPreviousPage:
+ *           type: boolean
+ *           example: true
+ *     UserListResponse:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/UserSummary'
+ *         query:
+ *           type: object
+ *           description: The search, filter, and sorting that were applied (null when not applied)
+ *           properties:
+ *             q:
+ *               type: string
+ *               nullable: true
+ *               example: ada
+ *             role:
+ *               type: string
+ *               nullable: true
+ *               example: admin
+ *             sort:
+ *               type: string
+ *               example: username
+ *             order:
+ *               type: string
+ *               example: asc
+ *         pagination:
+ *           $ref: '#/components/schemas/PaginationMetadata'
+ */
+
+/**
+ * @openapi
+ * /api/users:
+ *   get:
+ *     summary: Get a page of users (admins only)
+ *     description: >
+ *       Returns users in pages, sorted by username by default. Can be filtered by role
+ *       and searched by keyword (display name, username, or email). The pagination
+ *       totals count only the users that match. Requires a signed-in admin session
+ *       (cookie). Password hashes are never returned.
+ *     tags:
+ *       - Users
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         description: Page number, starting at 1
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         description: Number of users per page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: q
+ *         required: false
+ *         description: >
+ *           Keyword to look for in the display name, username, or email. Matches part
+ *           of a word and ignores upper and lower case.
+ *         schema:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *       - in: query
+ *         name: role
+ *         required: false
+ *         description: Only return users with this role
+ *         schema:
+ *           type: string
+ *           enum: [customer, admin]
+ *       - in: query
+ *         name: sort
+ *         required: false
+ *         description: Field to sort by
+ *         schema:
+ *           type: string
+ *           enum: [username, display_name, email]
+ *           default: username
+ *       - in: query
+ *         name: order
+ *         required: false
+ *         description: Sort direction
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *     responses:
+ *       200:
+ *         description: >
+ *           A page of users, with metadata. If nothing matches, data is an empty array
+ *           (this is not an error). A page past the last one also returns an empty data array.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/UserListResponse'
+ *       400:
+ *         description: A query parameter is invalid
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                 errors:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       field:
+ *                         type: string
+ *                       message:
+ *                         type: string
+ *             example:
+ *               error: Invalid query parameters
+ *               errors:
+ *                 - field: limit
+ *                   message: limit must be a whole number from 1 to 50.
+ *                 - field: role
+ *                   message: 'role must be one of: customer, admin.'
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: Signed in, but not an admin
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             example:
+ *               message: Forbidden
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Failed to fetch users
+ */
+apiRouter.get('/users', requireApiRole('admin'), getUsersApi);
 
 export default apiRouter;

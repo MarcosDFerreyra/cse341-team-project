@@ -302,3 +302,13 @@
         }
     }
 }
+
+/* Pagination: Previous on the left edge, Next on the right edge */
+#paginationTrip {
+    display: flex;
+    margin-top: var(--space-lg);
+
+    .pagination-next {
+        margin-left: auto;
+    }
+}
