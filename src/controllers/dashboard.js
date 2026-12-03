@@ -2,7 +2,7 @@
 
 // Paths of the admin pages that the dashboard links to.
 const BOOKING_ADMIN_PATH = '/admin/bookings';
-const USER_ADMIN_PATH = '/admin/users';
+const USER_ADMIN_PATH = '/users';
 
 /**
  * EJS controller: renders the standard user dashboard.
