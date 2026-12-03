@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { register, login, logout } from '../controllers/users.js';
 import { bookingAdminPage } from '../controllers/bookings.js';
 import { dashboardPage } from '../controllers/dashboard.js';
+import { userAdminPage } from '../controllers/user-admin.js';
 import {
     requireApiLogin,
     requireApiRole,
@@ -26,6 +27,9 @@ authRouter.post('/logout', logout);
 
 // standard user dashboard
 authRouter.get('/dashboard', requirePageLogin, dashboardPage);
+
+// user admin page (admins only)
+authRouter.get('/users', requirePageRole('admin'), userAdminPage);
 
 // admin routes
 authRouter.get("/admin", requirePageRole("admin"), (req, res) => {
