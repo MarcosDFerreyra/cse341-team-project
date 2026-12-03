@@ -69,11 +69,18 @@ const hookTrainsCatalog = async () => {
             if (paginationEl && pagination) {
                 paginationEl.hidden = false;
 
-                pageInfoEl.textContent =
-                    `Page ${pagination.page} of ${pagination.totalPages}`;
+                if (pageInfoEl) {
+                    pageInfoEl.textContent =
+                        `Page ${pagination.page} of ${pagination.totalPages}`;
+                }
 
-                prevBtn.disabled = !pagination.hasPreviousPage;
-                nextBtn.disabled = !pagination.hasNextPage;
+                if (prevBtn) {
+                    prevBtn.disabled = !pagination.hasPreviousPage;
+                }
+
+                if (nextBtn) {
+                    nextBtn.disabled = !pagination.hasNextPage;
+                }
             }
 
             if (loadingEl) {
@@ -133,9 +140,17 @@ const hookTripSchedules = async () => {
     let latestRequest = 0;
 
     const showState = (state) => {
-        loadingEl.hidden = state !== 'loading';
-        emptyEl.hidden = state !== 'empty';
-        errorEl.hidden = state !== 'error';
+        if (loadingEl) {
+            loadingEl.hidden = state !== 'loading';
+        }
+
+        if (emptyEl) {
+            emptyEl.hidden = state !== 'empty';
+        }
+
+        if (errorEl) {
+            errorEl.hidden = state !== 'error';
+        }
     };
 
     const renderSchedules = (schedules) => {
@@ -164,11 +179,13 @@ const hookTripSchedules = async () => {
     };
 
     const loadSchedules = async (month) => {
-        // Only the most recent request may update the page, even if responses arrive out of order.
+        // Only the most recent request may update the page,
+        // even if responses arrive out of order.
         latestRequest += 1;
         const requestNumber = latestRequest;
 
         let url = `/api/trips/${encodeURIComponent(tripId)}/schedules`;
+
         if (month) {
             url += `?month=${encodeURIComponent(month)}`;
         }
@@ -178,11 +195,13 @@ const hookTripSchedules = async () => {
 
         try {
             const response = await fetch(url);
+
             if (!response.ok) {
                 throw new Error(`Failed to load schedules (${response.status})`);
             }
 
             const schedules = await response.json();
+
             if (requestNumber !== latestRequest) {
                 return;
             }
@@ -194,7 +213,11 @@ const hookTripSchedules = async () => {
                 return;
             }
 
-            errorEl.textContent = 'Unable to load schedules right now. Please try again in a moment.';
+            if (errorEl) {
+                errorEl.textContent =
+                    'Unable to load schedules right now. Please try again in a moment.';
+            }
+
             showState('error');
         }
     };
@@ -208,84 +231,57 @@ const hookTripSchedules = async () => {
     await loadSchedules(monthSelect ? monthSelect.value : '');
 };
 
+
 const hookTripGrid = async () => {
     const list = document.getElementById("trips-list");
     const template = document.getElementById("trips-card-template");
     const loading = document.getElementById("trips-loading");
     const errorTrip = document.getElementById("trips-error");
+    const searchQuery = document.getElementById("inputFilter");
+    const regionQuery = document.getElementById("region-filter");
+    const seasonQuery = document.getElementById("season-filter");
 
-    if (!list || !template)
+    if (!list || !template) {
         return;
+    }
 
     try {
-        const trips = await fetchTrips();
-        applyFilters(trips);
-        const regionSelect = document.getElementById('region-filter');
-        const seasonSelect = document.getElementById('season-filter');
+        await fetchTripsPagination(1);
 
-        if (regionSelect) {
-            regionSelect.addEventListener('change', () => applyFilters(trips));
-        }
-        if (seasonSelect) {
-            seasonSelect.addEventListener('change', () => applyFilters(trips));
-        }
         if (loading) {
             loading.hidden = true;
         }
-    }
-    catch (error) {
+
+        if (searchQuery) {
+            searchQuery.addEventListener("change", async () => {
+                await fetchTripsPagination(1);
+            });
+        }
+
+        if (seasonQuery) {
+            seasonQuery.addEventListener("change", async () => {
+                await fetchTripsPagination(1);
+            });
+        }
+
+        if (regionQuery) {
+            regionQuery.addEventListener("change", async () => {
+                await fetchTripsPagination(1);
+            });
+        }
+    } catch (error) {
         if (loading) {
             loading.hidden = true;
         }
+
         if (errorTrip) {
             errorTrip.hidden = false;
-            errorTrip.textContent = 'Unable to load trips right now. Please try again in a moment.';
+            errorTrip.textContent =
+                'Unable to load trips right now. Please try again in a moment.';
         }
     }
 };
 
-const applyFilters = (trips) => {
-    const regionSelect = document.getElementById('region-filter');
-    const seasonSelect = document.getElementById('season-filter');
-    const list = document.getElementById('trips-list');
-    if (regionSelect && seasonSelect) {
-        const region = regionSelect.value;
-        const season = seasonSelect.value
-        const filter = trips.filter((trip) =>
-            (region === 'all' || trip.region === region) &&
-            (season === 'all' || trip.bestSeason === season)
-        );
-
-        list.replaceChildren(renderTrips(filter));
-
-        const url = new URL(window.location.href);
-
-        if (region === 'all') {
-            url.searchParams.delete('region');
-        } else {
-            url.searchParams.set('region', region);
-        }
-
-        if (season === 'all') {
-            url.searchParams.delete('season');
-        } else {
-            url.searchParams.set('season', season);
-        }
-
-        history.replaceState(null, '', url);
-    }
-
-};
-
-const fetchTrips = async () => {
-    const response = await fetch("/api/trips")
-    if (!response.ok)
-        throw new Error(`failed to load trips (${response.status})`);
-
-    const response_json = await response.json();
-    const trips = response_json;
-    return trips;
-};
 
 const renderTrips = (trips) => {
     const template = document.getElementById("trips-card-template");
@@ -312,6 +308,7 @@ const renderTrips = (trips) => {
         card.querySelector(".route-description").textContent = trip.description;
 
         const highlightsList = card.querySelector(".highlights-list");
+
         (trip.highlights || []).forEach((highlight) => {
             const tag = document.createElement("span");
             tag.classList.add("highlight-tag");
@@ -320,13 +317,181 @@ const renderTrips = (trips) => {
         });
 
         fragment.appendChild(card);
-
     });
+
     return fragment;
 };
 
+
+// Fetch trips using pagination, search and filtering.
+const fetchTripsPagination = async (page) => {
+    const list = document.getElementById("trips-list");
+
+    const searchInput = document.getElementById("inputFilter");
+    const regionSelect = document.getElementById("region-filter");
+    const seasonSelect = document.getElementById("season-filter");
+
+    if (!list) {
+        return;
+    }
+
+    const q = searchInput ? searchInput.value.trim() : "";
+    const region = regionSelect ? regionSelect.value : "all";
+    const season = seasonSelect ? seasonSelect.value : "all";
+
+    const params = new URLSearchParams();
+
+    params.append("page", page);
+    params.append("limit", 10);
+
+    if (q) {
+        params.append("q", q);
+    }
+
+    if (region !== "all") {
+        params.append("region", region);
+    }
+
+    if (season !== "all") {
+        params.append("season", season);
+    }
+
+    const response = await fetch(`/api/trips?${params}`);
+
+    if (!response.ok) {
+        throw new Error(`Failed to load trips (${response.status})`);
+    }
+
+    const response_json = await response.json();
+
+    list.replaceChildren(renderTrips(response_json.data || []));
+
+    paginationTrips(response_json.pagination);
+};
+
+
+// Display trip pagination controls.
+const paginationTrips = (pagination) => {
+    const links = document.getElementById("paginationTrip");
+
+    if (!links || !pagination) {
+        return;
+    }
+
+    links.replaceChildren();
+
+    const next = pagination.nextPage;
+    const previous = pagination.previousPage;
+
+    if (previous) {
+        const prevButton = document.createElement("button");
+
+        prevButton.textContent = "Previous";
+
+        prevButton.addEventListener('click', async () => {
+            await fetchTripsPagination(pagination.page - 1);
+        });
+
+        links.append(prevButton);
+    }
+
+    if (next) {
+        const nextButton = document.createElement("button");
+
+        nextButton.textContent = "Next";
+        nextButton.classList.add("pagination-next");
+
+        nextButton.addEventListener('click', async () => {
+            await fetchTripsPagination(pagination.page + 1);
+        });
+
+        links.append(nextButton);
+    }
+};
+
+
+// Load station information when a user clicks the station information button.
+const hookStationDetails = () => {
+    const buttons = document.querySelectorAll('.station-info-btn');
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', async () => {
+            const stationId = button.dataset.stationId;
+            const details = button.nextElementSibling;
+
+            // Close the station information if it is already open.
+            if (!details.hidden) {
+                details.hidden = true;
+                button.setAttribute('aria-expanded', 'false');
+                return;
+            }
+
+            details.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+
+            // Use the previously loaded information instead of making another request.
+            if (details.dataset.loaded === 'true') {
+                return;
+            }
+
+            const loading = document.createElement('p');
+            loading.className = 'station-details-loading';
+            loading.textContent = 'Loading station information...';
+            details.replaceChildren(loading);
+
+            try {
+                const response = await fetch(
+                    `/api/stations/${encodeURIComponent(stationId)}`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`Failed to load station (${response.status})`);
+                }
+
+                const station = await response.json();
+
+                const heading = document.createElement('h4');
+                heading.textContent = station.name;
+
+                const prefecture = document.createElement('p');
+                prefecture.textContent = `Prefecture: ${station.prefecture}`;
+
+                const region = document.createElement('p');
+                region.textContent = `Region: ${station.region}`;
+
+                const facilities = document.createElement('p');
+                facilities.textContent =
+                    `Facilities: ${(station.facilities || []).join(', ')}`;
+
+                const description = document.createElement('p');
+                description.textContent = station.description;
+
+                details.replaceChildren(
+                    heading,
+                    prefecture,
+                    region,
+                    facilities,
+                    description
+                );
+
+                details.dataset.loaded = 'true';
+            } catch (error) {
+                const errorMessage = document.createElement('p');
+                errorMessage.className = 'station-details-error';
+                errorMessage.textContent =
+                    'Unable to load station information. Please try again.';
+
+                details.replaceChildren(errorMessage);
+            }
+        });
+    });
+};
+
+
+// Initialise page functionality when the DOM is ready.
 document.addEventListener('DOMContentLoaded', () => {
     hookTrainsCatalog();
     hookTripSchedules();
     hookTripGrid();
+    hookStationDetails();
 });
