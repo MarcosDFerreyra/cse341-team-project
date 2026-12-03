@@ -114,21 +114,96 @@ const parseBookingListQuery = (query = {}) => {
     return { page, limit, sort, order, errors };
 };
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+// Turns "2026-11-20" into the start of that day in UTC, or null if it is not a real date.
+// The round trip check rejects dates like 2026-02-30, which JavaScript would move to March.
+const parseDay = (value) => {
+    if (typeof value !== 'string' || !DATE_PATTERN.test(value)) {
+        return null;
+    }
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+        return null;
+    }
+    return date;
+};
+
+// Read and check the filters: ticketClass and the booking date range.
+// Returns the filters that were used (for the response metadata) and the Mongo filter.
+// An empty value (for example ?ticketClass=) means "no filter".
+const parseBookingFilters = (query = {}) => {
+    const errors = [];
+    const applied = {};
+    const mongoFilter = {};
+
+    const { ticketClass, createdAfter, createdBefore } = query;
+
+    if (ticketClass !== undefined && ticketClass !== '') {
+        if (!TICKET_CLASSES.includes(ticketClass)) {
+            errors.push({ field: 'ticketClass', message: `ticketClass must be one of: ${TICKET_CLASSES.join(', ')}.` });
+        } else {
+            applied.ticketClass = ticketClass;
+            mongoFilter.ticketClass = ticketClass; // exact match
+        }
+    }
+
+    // createdAt is saved as an ISO string (2026-11-20T15:30:00.000Z). ISO strings in UTC
+    // sort the same way as dates, so we can compare them with $gte and $lt.
+    const range = {};
+
+    if (createdAfter !== undefined && createdAfter !== '') {
+        const start = parseDay(createdAfter);
+        if (!start) {
+            errors.push({ field: 'createdAfter', message: 'createdAfter must be a real date in the format YYYY-MM-DD.' });
+        } else {
+            applied.createdAfter = createdAfter;
+            range.$gte = start.toISOString();
+        }
+    }
+
+    if (createdBefore !== undefined && createdBefore !== '') {
+        const end = parseDay(createdBefore);
+        if (!end) {
+            errors.push({ field: 'createdBefore', message: 'createdBefore must be a real date in the format YYYY-MM-DD.' });
+        } else {
+            applied.createdBefore = createdBefore;
+            // The end day is included, so we stop at the start of the next day.
+            range.$lt = new Date(end.getTime() + ONE_DAY_MS).toISOString();
+        }
+    }
+
+    if (applied.createdAfter && applied.createdBefore && applied.createdAfter > applied.createdBefore) {
+        errors.push({ field: 'createdAfter', message: 'createdAfter must be the same day as createdBefore or earlier.' });
+    }
+
+    if (Object.keys(range).length > 0) {
+        mongoFilter.createdAt = range;
+    }
+
+    return { applied, mongoFilter, errors };
+};
+
 const getBookingsApi = async (req, res) => {
-    const { page, limit, sort, order, errors } = parseBookingListQuery(req.query);
+    const listQuery = parseBookingListQuery(req.query);
+    const filters = parseBookingFilters(req.query);
+    const errors = [...listQuery.errors, ...filters.errors];
     if (errors.length > 0) {
         return res.status(400).json({ errors });
     }
+    const { page, limit, sort, order } = listQuery;
 
     try {
         // Admins see every booking. Customers only see bookings where they are a passenger.
-        let filter = {};
+        // The user's filters are added on top, so a customer can never see more than their own bookings.
+        let filter = { ...filters.mongoFilter };
         if (!isAdmin(req)) {
             const email = await getSessionEmail(req);
             if (!email) {
                 return res.status(401).json({ message: 'Authentication required' });
             }
-            filter = passengerEmailFilter(email);
+            filter = { ...filter, ...passengerEmailFilter(email) };
         }
 
         const { bookings, totalItems } = await getBookingsPage({
@@ -141,7 +216,7 @@ const getBookingsApi = async (req, res) => {
 
         return res.status(200).json({
             data: bookings,
-            query: { sort, order },
+            query: { ...filters.applied, sort, order },
             pagination: buildPaginationMeta(page, limit, totalItems)
         });
     } catch (error) {

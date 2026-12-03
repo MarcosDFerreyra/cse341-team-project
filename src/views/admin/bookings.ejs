@@ -10,6 +10,37 @@
         <% } %>
     </p>
 
+    <form class="booking-admin-filters" id="bookings-filters" aria-label="Filter bookings">
+        <div>
+            <label for="filter-ticket-class">Ticket class</label>
+            <select id="filter-ticket-class" name="ticketClass">
+                <option value="">All classes</option>
+                <% ticketClasses.forEach((ticketClass) => { %>
+                    <option value="<%= ticketClass %>"><%= ticketClass %></option>
+                <% }) %>
+            </select>
+        </div>
+        <div>
+            <label for="filter-created-after">Booked from</label>
+            <input type="date" id="filter-created-after" name="createdAfter">
+        </div>
+        <div>
+            <label for="filter-created-before">Booked to</label>
+            <input type="date" id="filter-created-before" name="createdBefore">
+        </div>
+        <div>
+            <label for="filter-order">Order</label>
+            <select id="filter-order" name="order">
+                <option value="desc">Newest first</option>
+                <option value="asc">Oldest first</option>
+            </select>
+        </div>
+        <div class="booking-admin-filter-buttons">
+            <button type="submit">Apply filters</button>
+            <button type="button" id="filters-clear">Clear</button>
+        </div>
+    </form>
+
     <p class="booking-admin-status" id="bookings-status" role="status" aria-live="polite"></p>
     <div class="booking-admin-state" id="bookings-loading">Loading bookings...</div>
     <div class="booking-admin-state booking-admin-error" id="bookings-error" hidden></div>

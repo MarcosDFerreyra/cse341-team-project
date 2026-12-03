@@ -468,8 +468,19 @@ apiRouter.get('/trips/:id/schedules', getTripSchedules);
  *             $ref: '#/components/schemas/Booking'
  *         query:
  *           type: object
- *           description: The sort options that were used
+ *           description: The filters and sort options that were used. Filters that were not sent are not included.
  *           properties:
+ *             ticketClass:
+ *               type: string
+ *               example: premium
+ *             createdAfter:
+ *               type: string
+ *               format: date
+ *               example: '2026-11-01'
+ *             createdBefore:
+ *               type: string
+ *               format: date
+ *               example: '2026-11-30'
  *             sort:
  *               type: string
  *               example: createdAt
@@ -505,8 +516,30 @@ apiRouter.get('/trips/:id/schedules', getTripSchedules);
  *       Admins get every booking. Customers get only the bookings where their email
  *       matches a passenger email (not case-sensitive). By default the newest bookings
  *       come first, 10 per page. Asking for a page after the last page returns an empty data list.
+ *       The list can be filtered by ticket class and by booking date (UTC). Filters can be used
+ *       together, and the pagination metadata counts only the bookings that match.
  *     tags: [Bookings]
  *     parameters:
+ *       - in: query
+ *         name: ticketClass
+ *         description: Only bookings with this ticket class
+ *         schema:
+ *           type: string
+ *           enum: [standard, premium, first]
+ *       - in: query
+ *         name: createdAfter
+ *         description: Only bookings made on this day or later (YYYY-MM-DD, UTC)
+ *         schema:
+ *           type: string
+ *           format: date
+ *         example: '2026-11-01'
+ *       - in: query
+ *         name: createdBefore
+ *         description: Only bookings made on this day or earlier (YYYY-MM-DD, UTC). The day is included.
+ *         schema:
+ *           type: string
+ *           format: date
+ *         example: '2026-11-30'
  *       - in: query
  *         name: page
  *         description: Page number, starting at 1
@@ -543,7 +576,7 @@ apiRouter.get('/trips/:id/schedules', getTripSchedules);
  *             schema:
  *               $ref: '#/components/schemas/BookingPage'
  *       400:
- *         description: page, limit, sort or order is not valid
+ *         description: page, limit, sort, order, ticketClass, createdAfter or createdBefore is not valid
  *         content:
  *           application/json:
  *             schema:

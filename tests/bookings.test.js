@@ -177,6 +177,80 @@ describe('GET /api/bookings pagination', () => {
     });
 });
 
+describe('GET /api/bookings filters', () => {
+    test('filters by ticket class and shows the filter in the metadata', async () => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?ticketClass=premium');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.map((b) => b.id)).toEqual(['JROTHER1']);
+        expect(response.body.query).toEqual({ ticketClass: 'premium', sort: 'createdAt', order: 'desc' });
+        expect(response.body.pagination).toMatchObject({ totalItems: 1, totalPages: 1 });
+    });
+
+    test('the date range includes the first and the last day', async () => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?createdAfter=2026-11-18&createdBefore=2026-11-18');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.map((b) => b.id)).toEqual(['JRCUSTOMER1']);
+        expect(response.body.query).toMatchObject({ createdAfter: '2026-11-18', createdBefore: '2026-11-18' });
+    });
+
+    test('filters work together with pagination', async () => {
+        await addManyBookings();
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        // Oct 5 to Oct 14 = 10 standard bookings; 4 per page = 3 pages.
+        const response = await admin.get(
+            '/api/bookings?ticketClass=standard&createdAfter=2026-10-05&createdBefore=2026-10-14&limit=4&page=3'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.map((b) => b.id)).toEqual(['JRPAGE06', 'JRPAGE05']);
+        expect(response.body.pagination).toEqual({
+            page: 3,
+            limit: 4,
+            totalItems: 10,
+            totalPages: 3,
+            hasNextPage: false,
+            hasPreviousPage: true
+        });
+    });
+
+    test('a customer still sees only their own bookings when using filters', async () => {
+        const customer = await signIn({ email: 'yuki@example.com', username: 'yuki' });
+        const response = await customer.get('/api/bookings?ticketClass=premium');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toEqual([]);
+        expect(response.body.pagination).toMatchObject({ totalItems: 0, totalPages: 0 });
+    });
+
+    test('an empty filter value means no filter', async () => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get('/api/bookings?ticketClass=&createdAfter=');
+
+        expect(response.status).toBe(200);
+        expect(response.body.pagination.totalItems).toBe(2);
+        expect(response.body.query).toEqual({ sort: 'createdAt', order: 'desc' });
+    });
+
+    test.each([
+        ['ticketClass=gold', 'ticketClass'],
+        ['createdAfter=yesterday', 'createdAfter'],
+        ['createdAfter=2026-13-01', 'createdAfter'],
+        ['createdBefore=2026-02-30', 'createdBefore'],
+        ['createdBefore=20-11-2026', 'createdBefore'],
+        ['createdAfter=2026-11-20&createdBefore=2026-11-01', 'createdAfter']
+    ])('returns 400 for %s', async (queryString, field) => {
+        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+        const response = await admin.get(`/api/bookings?${queryString}`);
+
+        expect(response.status).toBe(400);
+        expect(response.body.errors.map((e) => e.field)).toContain(field);
+    });
+});
+
 describe('PUT /api/bookings/:id', () => {
     test('a customer can update their own booking', async () => {
         const customer = await signIn({ email: 'yuki@example.com', username: 'yuki' });

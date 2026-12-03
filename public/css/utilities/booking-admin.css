@@ -11,6 +11,34 @@
         display: none;
     }
 
+    .booking-admin-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: var(--space-sm) var(--space-md);
+        margin-bottom: var(--space-md);
+        padding: var(--space-sm) var(--space-md);
+        border: 1px solid #d5dbe5;
+        border-radius: var(--radius-md);
+        background: #f9fbff;
+
+        label {
+            display: block;
+            font-weight: bold;
+            font-size: var(--font-size-sm);
+        }
+
+        select,
+        input {
+            padding: var(--space-xxs);
+        }
+
+        .booking-admin-filter-buttons {
+            display: flex;
+            gap: var(--space-xs);
+        }
+    }
+
     .booking-admin-status {
         padding: var(--space-xs) var(--space-md);
         border-radius: var(--radius-md);
