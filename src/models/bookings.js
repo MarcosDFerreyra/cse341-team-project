@@ -44,16 +44,24 @@ const getBookingsByPassengerEmail = async (email) => {
     }));
 };
 
-// Booking admin page: every booking (admins), newest first, with all fields.
-const getAllBookings = async () => {
-    return await Booking.find({}, { _id: 0 }).sort({ createdAt: -1 }).lean();
-};
+// Booking admin page: the filter that limits a customer to their own bookings.
+const passengerEmailFilter = (email) => ({ 'passengers.email': emailMatcher(email) });
 
-// Booking admin page: full bookings where the email is a passenger (customers).
-const getFullBookingsByPassengerEmail = async (email) => {
-    return await Booking.find({ 'passengers.email': emailMatcher(email) }, { _id: 0 })
-        .sort({ createdAt: -1 })
-        .lean();
+/**
+ * Booking admin page: one page of bookings plus the total number of matches.
+ * The two queries run at the same time, and both use the same filter,
+ * so totalItems always counts the filtered bookings, not the whole collection.
+ */
+const getBookingsPage = async ({ filter = {}, page, limit, sort, order }) => {
+    const skip = (page - 1) * limit;
+    // "id" is unique, so it breaks ties and keeps the order stable between pages.
+    const sortOptions = sort === 'id' ? { id: order } : { [sort]: order, id: order };
+
+    const [bookings, totalItems] = await Promise.all([
+        Booking.find(filter, { _id: 0 }).sort(sortOptions).skip(skip).limit(limit).lean(),
+        Booking.countDocuments(filter)
+    ]);
+    return { bookings, totalItems };
 };
 
 const getBookingById = async (id) => {
@@ -80,8 +88,8 @@ const isPassenger = (booking, email) => {
 
 export {
     getBookingsByPassengerEmail,
-    getAllBookings,
-    getFullBookingsByPassengerEmail,
+    passengerEmailFilter,
+    getBookingsPage,
     getBookingById,
     updateBookingById,
     deleteBookingById,

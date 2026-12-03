@@ -9,6 +9,15 @@ const errorEl = document.getElementById('bookings-error');
 const emptyEl = document.getElementById('bookings-empty');
 const statusEl = document.getElementById('bookings-status');
 
+const paginationEl = document.getElementById('bookings-pagination');
+const pageInfoEl = document.getElementById('page-info');
+const previousButton = document.getElementById('page-previous');
+const nextButton = document.getElementById('page-next');
+
+// The page shows 10 bookings at a time.
+const PAGE_SIZE = 10;
+let currentPage = 1;
+
 const dialog = document.getElementById('booking-edit-dialog');
 const form = document.getElementById('booking-edit-form');
 const passengersEl = document.getElementById('edit-passengers');
@@ -73,13 +82,36 @@ const renderBookings = (bookings) => {
     emptyEl.hidden = bookings.length !== 0;
 };
 
-const loadBookings = async () => {
+// Show "Page 2 of 3 (23 bookings)" and turn the buttons on or off
+// with the metadata that the API sends back.
+const renderPagination = (pagination) => {
+    paginationEl.hidden = pagination.totalItems === 0;
+    const label = pagination.totalItems === 1 ? 'booking' : 'bookings';
+    pageInfoEl.textContent = `Page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} ${label})`;
+    previousButton.disabled = !pagination.hasPreviousPage;
+    nextButton.disabled = !pagination.hasNextPage;
+};
+
+const loadBookings = async (page = currentPage) => {
     errorEl.hidden = true;
     try {
-        const response = await fetch('/api/bookings', { headers: { Accept: 'application/json' } });
+        const params = new URLSearchParams({ page, limit: PAGE_SIZE });
+        const response = await fetch(`/api/bookings?${params}`, { headers: { Accept: 'application/json' } });
         if (handleUnauthorized(response)) return;
         if (!response.ok) throw new Error(await readError(response));
-        renderBookings(await response.json());
+
+        const { data, pagination } = await response.json();
+
+        // After deleting the last booking on the last page, that page is empty:
+        // go back to the new last page instead of showing an empty table.
+        if (data.length === 0 && pagination.page > 1 && pagination.totalItems > 0) {
+            await loadBookings(pagination.totalPages);
+            return;
+        }
+
+        currentPage = pagination.page;
+        renderBookings(data);
+        renderPagination(pagination);
     } catch (error) {
         errorEl.textContent = `Could not load bookings. ${error.message}`;
         errorEl.hidden = false;
@@ -189,6 +221,9 @@ listEl.addEventListener('click', (event) => {
     if (button.dataset.action === 'edit') openEditDialog(button.dataset.id);
     if (button.dataset.action === 'delete') deleteBooking(button.dataset.id);
 });
+
+previousButton.addEventListener('click', () => loadBookings(currentPage - 1));
+nextButton.addEventListener('click', () => loadBookings(currentPage + 1));
 
 form.addEventListener('submit', saveBooking);
 document.getElementById('edit-cancel').addEventListener('click', () => dialog.close());

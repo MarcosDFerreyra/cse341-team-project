@@ -437,24 +437,117 @@ apiRouter.get('/trips/:id/schedules', getTripSchedules);
  *           type: string
  *       example:
  *         message: Authentication required
+ *     Pagination:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           example: 2
+ *         limit:
+ *           type: integer
+ *           example: 10
+ *         totalItems:
+ *           type: integer
+ *           description: Number of bookings that match the query, on all pages
+ *           example: 23
+ *         totalPages:
+ *           type: integer
+ *           example: 3
+ *         hasNextPage:
+ *           type: boolean
+ *           example: true
+ *         hasPreviousPage:
+ *           type: boolean
+ *           example: true
+ *     BookingPage:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Booking'
+ *         query:
+ *           type: object
+ *           description: The sort options that were used
+ *           properties:
+ *             sort:
+ *               type: string
+ *               example: createdAt
+ *             order:
+ *               type: string
+ *               example: desc
+ *         pagination:
+ *           $ref: '#/components/schemas/Pagination'
+ *     ValidationErrors:
+ *       type: object
+ *       properties:
+ *         errors:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               field:
+ *                 type: string
+ *               message:
+ *                 type: string
+ *       example:
+ *         errors:
+ *           - field: limit
+ *             message: limit must be a whole number between 1 and 50.
  */
 
 /**
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: Get the bookings the signed-in user can see
- *     description: Admins get every booking. Customers get only the bookings where their email matches a passenger email (not case-sensitive). Newest first.
+ *     summary: Get one page of the bookings the signed-in user can see
+ *     description: >
+ *       Admins get every booking. Customers get only the bookings where their email
+ *       matches a passenger email (not case-sensitive). By default the newest bookings
+ *       come first, 10 per page. Asking for a page after the last page returns an empty data list.
  *     tags: [Bookings]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number, starting at 1
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         description: Number of bookings per page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: sort
+ *         description: Field to sort by (createdAt is the booking date)
+ *         schema:
+ *           type: string
+ *           enum: [createdAt, id]
+ *           default: createdAt
+ *       - in: query
+ *         name: order
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: desc
  *     responses:
  *       200:
- *         description: A list of bookings (can be empty)
+ *         description: One page of bookings with pagination metadata (data can be empty)
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Booking'
+ *               $ref: '#/components/schemas/BookingPage'
+ *       400:
+ *         description: page, limit, sort or order is not valid
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ValidationErrors'
  *       401:
  *         description: Not signed in
  *         content:
