@@ -2,9 +2,10 @@
 import { Router } from 'express';
 import { getAllTripsApi, getTripByIdApi } from '../controllers/trips.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import { getUsersApi } from '../controllers/user-admin.js';
+import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
 import { getAllStations, getStationById } from '../controllers/stations.js';
-import { requireApiLogin } from '../middleware/auth.js';
 const apiRouter = Router();
 
 /**
@@ -649,5 +650,178 @@ apiRouter.delete('/bookings/:id', requireApiLogin, deleteBookingApi);
  *               error: Failed to fetch bookings
  */
 apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     UserSummary:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: 64f1a2b3c4d5e6f708192a3b
+ *         display_name:
+ *           type: string
+ *           example: Ada Lovelace
+ *         username:
+ *           type: string
+ *           example: ada
+ *         email:
+ *           type: string
+ *           example: ada@example.com
+ *         role:
+ *           type: string
+ *           nullable: true
+ *           example: customer
+ *     PaginationMetadata:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           example: 2
+ *         limit:
+ *           type: integer
+ *           example: 10
+ *         totalItems:
+ *           type: integer
+ *           description: Number of users that match the query
+ *           example: 48
+ *         totalPages:
+ *           type: integer
+ *           example: 5
+ *         hasNextPage:
+ *           type: boolean
+ *           example: true
+ *         hasPreviousPage:
+ *           type: boolean
+ *           example: true
+ *     UserListResponse:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/UserSummary'
+ *         query:
+ *           type: object
+ *           description: The sorting that was applied
+ *           properties:
+ *             sort:
+ *               type: string
+ *               example: username
+ *             order:
+ *               type: string
+ *               example: asc
+ *         pagination:
+ *           $ref: '#/components/schemas/PaginationMetadata'
+ */
+
+/**
+ * @openapi
+ * /api/users:
+ *   get:
+ *     summary: Get a page of users (admins only)
+ *     description: >
+ *       Returns users in pages, sorted by username by default. Requires a signed-in
+ *       admin session (cookie). Password hashes are never returned.
+ *     tags:
+ *       - Users
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         description: Page number, starting at 1
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         description: Number of users per page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: sort
+ *         required: false
+ *         description: Field to sort by
+ *         schema:
+ *           type: string
+ *           enum: [username, display_name, email]
+ *           default: username
+ *       - in: query
+ *         name: order
+ *         required: false
+ *         description: Sort direction
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *     responses:
+ *       200:
+ *         description: A page of users, with metadata. A page past the last one returns an empty data array.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/UserListResponse'
+ *       400:
+ *         description: A query parameter is invalid
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                 errors:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       field:
+ *                         type: string
+ *                       message:
+ *                         type: string
+ *             example:
+ *               error: Invalid query parameters
+ *               errors:
+ *                 - field: limit
+ *                   message: limit must be a whole number from 1 to 50.
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: Signed in, but not an admin
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *             example:
+ *               message: Forbidden
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Failed to fetch users
+ */
+apiRouter.get('/users', requireApiRole('admin'), getUsersApi);
 
 export default apiRouter;
