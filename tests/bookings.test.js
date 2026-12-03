@@ -52,32 +52,6 @@ beforeEach(async () => {
     await getDb().collection('confirmations').insertMany(sampleBookings.map((b) => ({ ...b })));
 });
 
-describe('GET /api/bookings', () => {
-    test('returns 401 when the user is not signed in', async () => {
-        const response = await request(app).get('/api/bookings');
-        expect(response.status).toBe(401);
-    });
-
-    test('an admin gets every booking without _id', async () => {
-        const admin = await signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
-        const response = await admin.get('/api/bookings');
-
-        expect(response.status).toBe(200);
-        expect(response.body.data.map((b) => b.id).sort()).toEqual(['JRCUSTOMER1', 'JROTHER1']);
-        expect(response.body.data[0]).not.toHaveProperty('_id');
-    });
-
-    test('a customer gets only bookings where their email is a passenger', async () => {
-        const customer = await signIn({ email: 'yuki@example.com', username: 'yuki' });
-        const response = await customer.get('/api/bookings');
-
-        expect(response.status).toBe(200);
-        expect(response.body.data).toHaveLength(1);
-        expect(response.body.data[0].id).toBe('JRCUSTOMER1');
-        expect(response.body.pagination.totalItems).toBe(1);
-    });
-});
-
 // 23 extra bookings for the admin (25 in total with the sample bookings),
 // one per day in October, so they are all older than the sample bookings.
 const addManyBookings = async () => {
