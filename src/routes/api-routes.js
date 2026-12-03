@@ -705,8 +705,16 @@ apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
  *             $ref: '#/components/schemas/UserSummary'
  *         query:
  *           type: object
- *           description: The sorting that was applied
+ *           description: The search, filter, and sorting that were applied (null when not applied)
  *           properties:
+ *             q:
+ *               type: string
+ *               nullable: true
+ *               example: ada
+ *             role:
+ *               type: string
+ *               nullable: true
+ *               example: admin
  *             sort:
  *               type: string
  *               example: username
@@ -723,8 +731,10 @@ apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
  *   get:
  *     summary: Get a page of users (admins only)
  *     description: >
- *       Returns users in pages, sorted by username by default. Requires a signed-in
- *       admin session (cookie). Password hashes are never returned.
+ *       Returns users in pages, sorted by username by default. Can be filtered by role
+ *       and searched by keyword (display name, username, or email). The pagination
+ *       totals count only the users that match. Requires a signed-in admin session
+ *       (cookie). Password hashes are never returned.
  *     tags:
  *       - Users
  *     parameters:
@@ -746,6 +756,23 @@ apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
  *           maximum: 50
  *           default: 10
  *       - in: query
+ *         name: q
+ *         required: false
+ *         description: >
+ *           Keyword to look for in the display name, username, or email. Matches part
+ *           of a word and ignores upper and lower case.
+ *         schema:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *       - in: query
+ *         name: role
+ *         required: false
+ *         description: Only return users with this role
+ *         schema:
+ *           type: string
+ *           enum: [customer, admin]
+ *       - in: query
  *         name: sort
  *         required: false
  *         description: Field to sort by
@@ -763,7 +790,9 @@ apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
  *           default: asc
  *     responses:
  *       200:
- *         description: A page of users, with metadata. A page past the last one returns an empty data array.
+ *         description: >
+ *           A page of users, with metadata. If nothing matches, data is an empty array
+ *           (this is not an error). A page past the last one also returns an empty data array.
  *         content:
  *           application/json:
  *             schema:
@@ -791,6 +820,8 @@ apiRouter.get('/users/me/bookings', requireApiLogin, getMyBookings);
  *               errors:
  *                 - field: limit
  *                   message: limit must be a whole number from 1 to 50.
+ *                 - field: role
+ *                   message: 'role must be one of: customer, admin.'
  *       401:
  *         description: Not signed in
  *         content:
