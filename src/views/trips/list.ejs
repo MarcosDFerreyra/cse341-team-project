@@ -2,6 +2,8 @@
     <h1><%- title %></h1>
 
     <div id="filters">
+        Search for Trips
+        <input type="search" value="<%= query.q || '' %>" id="inputFilter">
         Search by Region:
         <select id="region-filter">
             <option value="all">All Regions</option>
