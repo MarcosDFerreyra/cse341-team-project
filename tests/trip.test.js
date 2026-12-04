@@ -61,3 +61,12 @@ describe('GET /api/trips', () => {
         expect(response.status).toBe(404);
     })
 });
+
+//writing test
+// this test is incomplate because the feature regarding 
+// protecting the actions for trips was incomplate, so there is nothing to test
+describe("POST /api/trips", () => {
+    test.todo("admin can create a trip");
+    test.todo("admin can update atrip");
+    test.todo("admin can delete a trip");
+})
