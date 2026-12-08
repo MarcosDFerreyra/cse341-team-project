@@ -6,7 +6,9 @@ export default defineConfig({
     setupFiles: ['./tests/setup.js'],
     fileParallelism: false,
     hookTimeout: 120_000,
-    // app.js needs a session secret; tests use a fake one.
-    env: { SESSION_SECRET: 'test-session-secret' }
+    // The app's session middleware needs a secret, or every request fails with a 500 error.
+    env: {
+      SESSION_SECRET: 'test-session-secret-not-for-production'
+    }
   }
 });
