@@ -32,4 +32,38 @@ const getSchedulesByTripId = async (tripId, month) => {
         .lean();
 };
 
-export { getSchedulesByTripId };
+/**
+ * Gets every schedule, sorted by trip and departure time.
+ * Used by the trip admin page to offer the existing schedules as options.
+ * @returns {Promise<Array>} All schedules.
+ */
+const getAllSchedules = async () => {
+    return schedule
+        .find({})
+        .select('-_id -__v')
+        .sort({ tripId: 1, departureTime: 1, id: 1 })
+        .lean();
+};
+
+/**
+ * Gets the schedules with the given numeric ids.
+ * @param {number[]} ids - Schedule ids.
+ * @returns {Promise<Array>} The schedules that exist (missing ids are skipped).
+ */
+const getSchedulesByIds = async (ids) => {
+    return schedule.find({ id: { $in: ids } }).select('-_id -__v').lean();
+};
+
+/**
+ * Moves the given schedules to a trip by changing their tripId.
+ * @param {number[]} ids - Schedule ids.
+ * @param {string} tripId - The trip that receives the schedules.
+ */
+const assignSchedulesToTrip = async (ids, tripId) => {
+    if (ids.length === 0) {
+        return;
+    }
+    await schedule.updateMany({ id: { $in: ids } }, { $set: { tripId } });
+};
+
+export { getSchedulesByTripId, getAllSchedules, getSchedulesByIds, assignSchedulesToTrip };

@@ -1,0 +1,126 @@
+<%- include('../partials/header') %>
+
+<section class="trip-admin">
+    <h1>Trip admin</h1>
+    <p class="trip-admin-intro">
+        Every trip in the system. You can edit or delete a trip, and the list updates without reloading the page.
+    </p>
+
+    <p class="trip-admin-status" id="trips-status" role="status" aria-live="polite"></p>
+    <div class="trip-admin-state" id="trips-loading">Loading trips...</div>
+    <div class="trip-admin-state trip-admin-error" id="trips-error" hidden></div>
+    <div class="trip-admin-state" id="trips-empty" hidden>No trips found.</div>
+
+    <table class="trip-admin-table" id="trips-table" hidden>
+        <thead>
+            <tr>
+                <th scope="col">Trip</th>
+                <th scope="col">Region</th>
+                <th scope="col">Season</th>
+                <th scope="col">Route</th>
+                <th scope="col">Duration</th>
+                <th scope="col">Distance</th>
+                <th scope="col">Schedules</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody id="trips-list"></tbody>
+    </table>
+
+    <template id="trip-row-template">
+        <tr>
+            <td>
+                <strong data-field="name"></strong>
+                <span class="trip-admin-id" data-field="id"></span>
+            </td>
+            <td class="capitalize" data-field="region"></td>
+            <td class="capitalize" data-field="season"></td>
+            <td data-field="route"></td>
+            <td data-field="duration"></td>
+            <td data-field="distance"></td>
+            <td data-field="schedules"></td>
+            <td class="trip-admin-actions">
+                <button type="button" data-action="edit">Edit</button>
+                <button type="button" data-action="delete" class="trip-admin-danger">Delete</button>
+            </td>
+        </tr>
+    </template>
+
+    <dialog id="trip-edit-dialog" class="trip-admin-dialog">
+        <form id="trip-edit-form" method="dialog">
+            <h2>Edit trip <span id="edit-trip-id"></span></h2>
+
+            <label for="edit-name">Name</label>
+            <input id="edit-name" name="name" type="text" required>
+
+            <label for="edit-description">Description</label>
+            <textarea id="edit-description" name="description" rows="3" required></textarea>
+
+            <div class="trip-admin-columns">
+                <div>
+                    <label for="edit-region">Region</label>
+                    <input id="edit-region" name="region" type="text" required>
+                </div>
+                <div>
+                    <label for="edit-season">Best season</label>
+                    <select id="edit-season" name="bestSeason">
+                        <option value="spring">spring</option>
+                        <option value="summer">summer</option>
+                        <option value="autumn">autumn</option>
+                        <option value="winter">winter</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="trip-admin-columns">
+                <div>
+                    <label for="edit-start-station">Start station</label>
+                    <select id="edit-start-station" name="startStation" required></select>
+                </div>
+                <div>
+                    <label for="edit-end-station">End station</label>
+                    <select id="edit-end-station" name="endStation" required></select>
+                </div>
+            </div>
+
+            <div class="trip-admin-columns">
+                <div>
+                    <label for="edit-duration">Duration</label>
+                    <input id="edit-duration" name="duration" type="text" required>
+                </div>
+                <div>
+                    <label for="edit-distance">Distance (km)</label>
+                    <input id="edit-distance" name="distance" type="number" min="0" step="any" required>
+                </div>
+            </div>
+
+            <label for="edit-highlights">Highlights (one per line)</label>
+            <textarea id="edit-highlights" name="highlights" rows="3"></textarea>
+
+            <fieldset>
+                <legend>Operating months</legend>
+                <div class="trip-admin-checkboxes" id="edit-months"></div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Schedules</legend>
+                <p class="trip-admin-hint">
+                    Select existing schedules to move them to this trip. The schedules that already belong
+                    to this trip stay selected: to move one away, edit the trip that should receive it.
+                </p>
+                <div class="trip-admin-schedules" id="edit-schedules"></div>
+            </fieldset>
+
+            <p class="trip-admin-error" id="edit-error" hidden></p>
+
+            <div class="trip-admin-dialog-buttons">
+                <button type="submit" value="save">Save changes</button>
+                <button type="button" id="edit-cancel">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+</section>
+
+<script src="/js/trip-admin.js" defer></script>
+
+<%- include('../partials/footer') %>

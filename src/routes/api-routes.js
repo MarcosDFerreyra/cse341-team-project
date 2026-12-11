@@ -1,7 +1,13 @@
 
 import { Router } from 'express';
-import { getTripByIdApi, paginationTripsHandler } from '../controllers/trips.js';
-import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import {
+    getTripByIdApi,
+    paginationTripsHandler,
+    createTripApi,
+    updateTripApi,
+    deleteTripApi
+} from '../controllers/trips.js';
+import { getSchedulesForTrip, getSchedulesForTripAndMonth, getAllSchedulesApi } from '../controllers/schedules.js';
 import { getUsersApi } from '../controllers/user-admin.js';
 import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import { getBookingsApi, updateBookingApi, deleteBookingApi, getMyBookings } from '../controllers/bookings.js';
@@ -355,6 +361,244 @@ apiRouter.get('/trips/:id', getTripByIdApi);
 
 /**
  * @openapi
+ * components:
+ *   schemas:
+ *     TripInput:
+ *       type: object
+ *       description: >
+ *         Fields to create or update a trip. On create (POST) every field marked as
+ *         required must be sent. On update (PUT) send only the fields to change; the
+ *         id cannot be changed. startStation and endStation must be ids of existing
+ *         stations. scheduleIds moves existing schedules to this trip; on update it
+ *         must still include the trip's current schedules.
+ *       required:
+ *         - id
+ *         - name
+ *         - description
+ *         - region
+ *         - startStation
+ *         - endStation
+ *         - duration
+ *         - distance
+ *         - bestSeason
+ *         - operatingMonths
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Slug id (lowercase letters, numbers and hyphens). Only used on create.
+ *           example: kyoto-lakeside
+ *         name:
+ *           type: string
+ *           example: Kyoto Lakeside Express
+ *         description:
+ *           type: string
+ *           example: A short ride along the lake with views of the mountains.
+ *         region:
+ *           type: string
+ *           example: kansai
+ *         startStation:
+ *           type: string
+ *           example: osaka
+ *         endStation:
+ *           type: string
+ *           example: arashiyama
+ *         duration:
+ *           type: string
+ *           example: 1.5 hours
+ *         distance:
+ *           type: number
+ *           example: 45
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *           example: [Lake views, Bamboo forest]
+ *         bestSeason:
+ *           type: string
+ *           example: spring
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *             minimum: 1
+ *             maximum: 12
+ *           example: [3, 4, 5]
+ *         imageUrl:
+ *           type: string
+ *           example: /images/routes/sakura-valley.png
+ *         imageAlt:
+ *           type: string
+ *         scheduleIds:
+ *           type: array
+ *           items:
+ *             type: integer
+ *           example: [5, 6]
+ *
+ *     TripValidationError:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ *         details:
+ *           type: array
+ *           items:
+ *             type: string
+ *       example:
+ *         error: Invalid trip data
+ *         details: ['name is required', 'Station tokyo does not exist']
+ *
+ * /api/trips:
+ *   post:
+ *     summary: Create a trip (admin only)
+ *     tags: [Trips]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/TripInput'
+ *     responses:
+ *       201:
+ *         description: The new trip
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       400:
+ *         description: The request body is not valid
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TripValidationError'
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The signed-in user is not an admin
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Forbidden
+ *       409:
+ *         description: A trip with this id already exists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Trip alpine-panorama already exists
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/trips/{id}:
+ *   put:
+ *     summary: Update a trip (admin only)
+ *     description: Changes only the fields that are sent. The id cannot be changed.
+ *     tags: [Trips]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/TripInput'
+ *     responses:
+ *       200:
+ *         description: The updated trip
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       400:
+ *         description: The request body is not valid
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TripValidationError'
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The signed-in user is not an admin
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No trip exists with the given id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *             example:
+ *               error: Trip alpine-panorama not found
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *   delete:
+ *     summary: Delete a trip (admin only)
+ *     description: Deletes the trip. Its schedules and bookings are not changed.
+ *     tags: [Trips]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       204:
+ *         description: The trip was deleted
+ *       401:
+ *         description: Not signed in
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: The signed-in user is not an admin
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No trip exists with the given id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+apiRouter.post('/trips', requireApiRole('admin'), createTripApi);
+apiRouter.put('/trips/:id', requireApiRole('admin'), updateTripApi);
+apiRouter.delete('/trips/:id', requireApiRole('admin'), deleteTripApi);
+
+/**
+ * @openapi
  * /api/stations:
  *   get:
  *     summary: Get all stations
@@ -469,6 +713,32 @@ const getTripSchedules = (req, res) => {
 };
 
 apiRouter.get('/trips/:id/schedules', getTripSchedules);
+
+/**
+ * @openapi
+ * /api/schedules:
+ *   get:
+ *     summary: Get all schedules
+ *     description: Returns every schedule, sorted by trip and departure time. The trip admin page uses it to show the existing schedules.
+ *     tags:
+ *       - Schedules
+ *     responses:
+ *       200:
+ *         description: A list of all schedules
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       500:
+ *         description: Unexpected server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+apiRouter.get('/schedules', getAllSchedulesApi);
 
 /**
  * @openapi

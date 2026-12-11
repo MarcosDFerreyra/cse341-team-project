@@ -3,6 +3,8 @@ import request from 'supertest';
 import app from '../app.js';
 import { getDb } from '../src/db/connect.js';
 import Trip from '../src/models/schemas/trips.js';
+import { User } from '../src/models/schemas/users.js';
+import { Role } from '../src/models/schemas/roles.js';
 
 beforeEach(async () => {
     await Trip.syncIndexes();
@@ -143,10 +145,76 @@ describe('GET /api/trips', () => {
 }); 
 
 //writing test
-// this test is incomplete because the feature regarding 
-// protecting the actions for trips was incomplete, so there is nothing to test
-describe("POST /api/trips", () => {
-    test.todo("admin can create a trip");
-    test.todo("admin can update a trip");
-    test.todo("admin can delete a trip");
-})
+// Create, update and delete need a signed-in admin, so the tests sign in
+// through the real /register and /login routes (same helper as bookings.test.js).
+const PASSWORD = 'test-password-123';
+
+const signIn = async ({ email, username, role = 'customer' }) => {
+    await request(app)
+        .post('/register')
+        .type('form')
+        .send({ display_name: username, username, email, password: PASSWORD });
+
+    if (role === 'admin') {
+        const adminRole = await Role.findOne({ name: 'admin' });
+        await User.updateOne({ email }, { role: adminRole._id });
+    }
+
+    const agent = request.agent(app);
+    await agent.post('/login').type('form').send({ email, password: PASSWORD });
+    return agent;
+};
+
+const signInAdmin = () => signIn({ email: 'admin@example.com', username: 'admin1', role: 'admin' });
+
+describe('Write operations for /api/trips', () => {
+    test('a customer cannot change trips (403)', async () => {
+        const customer = await signIn({ email: 'yuki@example.com', username: 'yuki' });
+        const response = await customer.delete('/api/trips/alpine-panorama');
+
+        expect(response.status).toBe(403);
+        expect(await getDb().collection('trips').findOne({ id: 'alpine-panorama' })).not.toBeNull();
+    });
+
+    test('an admin can create a trip', async () => {
+        const admin = await signInAdmin();
+        const response = await admin.post('/api/trips').send({
+            id: 'kyoto-lakeside',
+            name: 'Kyoto Lakeside Express',
+            description: 'A short ride along the lake.',
+            region: 'kansai',
+            startStation: 'osaka',
+            endStation: 'arashiyama',
+            duration: '1.5 hours',
+            distance: 45,
+            bestSeason: 'spring',
+            operatingMonths: [3, 4, 5]
+        });
+
+        expect(response.status).toBe(201);
+        expect(response.body).toMatchObject({ id: 'kyoto-lakeside', name: 'Kyoto Lakeside Express' });
+
+        const saved = await getDb().collection('trips').findOne({ id: 'kyoto-lakeside' });
+        expect(saved.name).toBe('Kyoto Lakeside Express');
+    });
+
+    test('an admin can update a trip', async () => {
+        const admin = await signInAdmin();
+        const response = await admin.put('/api/trips/alpine-panorama').send({ name: 'Alpine Panorama Deluxe' });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ id: 'alpine-panorama', name: 'Alpine Panorama Deluxe' });
+
+        const saved = await getDb().collection('trips').findOne({ id: 'alpine-panorama' });
+        expect(saved.name).toBe('Alpine Panorama Deluxe');
+    });
+
+    test('an admin can delete a trip', async () => {
+        const admin = await signInAdmin();
+        const response = await admin.delete('/api/trips/alpine-panorama');
+
+        expect(response.status).toBe(204);
+        expect(await getDb().collection('trips').findOne({ id: 'alpine-panorama' })).toBeNull();
+    });
+});
+
