@@ -1,0 +1,163 @@
+.trip-admin {
+    display: block;
+
+    .trip-admin-intro,
+    .trip-admin-state {
+        color: var(--clr-text-secondary);
+        margin-bottom: var(--space-md);
+    }
+
+    .trip-admin-status:empty {
+        display: none;
+    }
+
+    .trip-admin-status {
+        padding: var(--space-xs) var(--space-md);
+        border-radius: var(--radius-md);
+        background: #e8f4ec;
+        border: 1px solid #9cc9aa;
+        margin-bottom: var(--space-md);
+    }
+
+    .trip-admin-error {
+        color: #8f1f1f;
+    }
+
+    .trip-admin-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--font-size-sm);
+
+        th,
+        td {
+            padding: var(--space-xs) var(--space-sm);
+            border-bottom: 1px solid #d5dbe5;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f4f7ff;
+        }
+    }
+
+    .trip-admin-id {
+        display: block;
+        color: var(--clr-text-secondary);
+        font-size: 0.85em;
+    }
+
+    .capitalize {
+        text-transform: capitalize;
+    }
+
+    .trip-admin-actions {
+        display: flex;
+        gap: var(--space-xs);
+        white-space: nowrap;
+    }
+
+    button {
+        cursor: pointer;
+        padding: var(--space-xxs) var(--space-sm);
+        border-radius: var(--radius-sm);
+        border: 1px solid #8a9bb8;
+        background: #fff;
+        color: #1f2a37;
+    }
+
+    .trip-admin-danger {
+        border-color: #b54848;
+        color: #8f1f1f;
+    }
+
+    .trip-admin-dialog {
+        max-width: 44rem;
+        width: calc(100% - 2rem);
+        border-radius: var(--radius-lg);
+        border: 1px solid #b7c4e8;
+        padding: var(--space-lg);
+        /* The reset sets margin: 0, which moves the dialog to the corner. */
+        margin: auto;
+
+        &::backdrop {
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        > form > label,
+        .trip-admin-columns label,
+        select,
+        input[type="text"],
+        input[type="number"],
+        textarea {
+            display: block;
+            width: 100%;
+        }
+
+        label {
+            margin-top: var(--space-sm);
+            font-weight: bold;
+        }
+
+        select,
+        input,
+        textarea {
+            padding: var(--space-xxs);
+        }
+
+        .trip-admin-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-sm);
+        }
+
+        fieldset {
+            margin-top: var(--space-md);
+            padding: var(--space-sm);
+            border: 1px solid #d5dbe5;
+            border-radius: var(--radius-md);
+        }
+
+        .trip-admin-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs) var(--space-sm);
+
+            label {
+                margin-top: 0;
+                font-weight: normal;
+            }
+        }
+
+        .trip-admin-schedules {
+            max-height: 12rem;
+            overflow-y: auto;
+
+            label {
+                display: block;
+                margin-top: var(--space-xxs);
+                font-weight: normal;
+            }
+        }
+
+        .trip-admin-hint {
+            color: var(--clr-text-secondary);
+            font-size: var(--font-size-sm);
+        }
+
+        .trip-admin-dialog-buttons {
+            display: flex;
+            gap: var(--space-sm);
+            margin-top: var(--space-lg);
+        }
+    }
+
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}

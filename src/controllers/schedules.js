@@ -1,5 +1,5 @@
 // src/controllers/schedules.js
-import { getSchedulesByTripId } from '../models/schedules.js';
+import { getSchedulesByTripId, getAllSchedules } from '../models/schedules.js';
 
 const MIN_MONTH = 1;
 const MAX_MONTH = 12;
@@ -51,4 +51,17 @@ const getSchedulesForTripAndMonth = async (req, res) => {
     return respondWithSchedules(res, req.params.id, month);
 };
 
-export { getSchedulesForTrip, getSchedulesForTripAndMonth };
+// Returns every schedule. The trip admin page uses it to list the existing schedules.
+const getAllSchedulesApi = async (req, res) => {
+    try {
+        return res.status(200).json(await getAllSchedules());
+    } catch (error) {
+        console.error('Error fetching schedules:', error);
+
+        return res.status(500).json({
+            error: 'Failed to fetch schedules'
+        });
+    }
+};
+
+export { getSchedulesForTrip, getSchedulesForTripAndMonth, getAllSchedulesApi };
